@@ -449,3 +449,9 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
   html { scroll-behavior: auto; }
   .sheet[open] { animation: none; }
 }
+
+/* ---- Sinkron ---- */
+.sec > .row, .sec > .btn-sec + .btn-sec, .sec > .row + .btn-sec, .sec > .hint + .row { margin-top: var(--s3); }
+.sec > .btn-sec + .btn-sec { margin-top: var(--s2); }
+.sec .row > input[readonly] { font-size: 0.875rem; text-overflow: ellipsis; }
+.sec .lbl { display: block; font-weight: 600; }

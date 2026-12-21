@@ -25,7 +25,7 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Tombol utama "Tandai sesi selesai": di ponsel menempel tepat di atas menu bawah (hanya di Beranda, `data-fk` `cta`); di >= 900px pindah ke dalam kartu sesi (`cta-card`). Di pop-up sesi ada tombol sendiri (`toggle-session`).
 - Service worker cache-first: naikkan `CACHE` di `sw.js` setiap rilis.
 - Deploy: GitHub Pages, repo publik. Tidak ada kredensial di repo.
-- Sinkron (Tahap 2, `js/sync.js` + `supabase/schema.sql`): opsional, dikonfigurasi di Pengaturan per perangkat (kunci `cpns-tracker:sync`, tidak ikut ekspor). Akses hanya lewat RPC `get_progress`/`put_progress` dengan kode sinkron rahasia (RLS tanpa policy). Dokumen utuh, last-write-wins via `updatedAt`; `store.save(state, storage, false)` dipakai saat mengadopsi data server agar cap waktu tidak berubah. Teruji hanya terhadap mock (`tools/mock-supabase.mjs`), belum terhadap proyek Supabase sungguhan.
+- Sinkron (`js/sync.js` + `supabase/schema.sql`): aktif di UI (Atur) sejak 21 Des 2026. URL + kunci publishable Supabase ditanam di `js/config.js` (`SYNC`; kunci publik, aman); proyek Supabase milik pemilik repo, free tier. Pengguna tidak mengisi apa pun: "Aktifkan sinkron" membuat kode acak, perangkat lain tersambung lewat tautan `#sync=KODE` (kode disimpan di `cpns-tracker:sync`, alamat dibersihkan lewat `replaceState`). "Buat tautan untuk orang lain" membuat kode baru untuk teman (data terpisah per kode). Akses hanya lewat RPC `get_progress`/`put_progress` (RLS tanpa policy). Dokumen utuh, last-write-wins via `updatedAt`; sinkron saat mulai, setelah perubahan (debounce 1,2 dtk), saat tab kembali tampil, dan saat online; `save(state, storage, false)` saat mengadopsi data server. Reset dengan sinkron aktif ikut tersinkron (cap waktu baru). Teruji end-to-end terhadap Supabase sungguhan (21 Des 2026).
 
 ## Perlu verifikasi (naskah resmi belum diakses; sumber: media yang mengutip KepmenPANRB 674/2026 dan Surat Kepala BKN 7758/B-KS.04.01/SD/K/2026)
 - Passing grade TWK 65, TIU 80, TKP 166 (`js/config.js`).
@@ -34,4 +34,4 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Tanggal pengumuman hasil SKD: brief 1–7 Mar 2027, satu media menyebut 10–12 Feb 2027 (ditandai `*` di timeline).
 - Seluruh timeline mengikuti brief; cocok dengan media untuk SKD, SKB CAT, dan pra-sanggah.
 
-- Dibagikan ke teman: tidak ada sinkron, ekspor/impor, atau tanggal SKD di UI. Data hanya di localStorage browser masing-masing (plus `navigator.storage.persist()`); `js/sync.js` dan tes-nya tetap ada tapi tidak dipakai app.
+- Dibagikan ke teman: tanpa ekspor/impor atau tanggal SKD di UI; tersedia sinkron lewat tautan undangan (lihat Sinkron). Tanpa sinkron, data hanya di localStorage (plus `navigator.storage.persist()`).

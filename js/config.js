@@ -20,3 +20,10 @@ export const PASSING = { twk: 65, tiu: 80, tkp: 166 };
 export const MAX = { twk: 150, tiu: 175, tkp: 225, total: 550 };
 
 export const STORAGE_KEY = 'cpns-tracker:v1';
+
+// Sinkron Supabase. Kunci publishable memang publik (aman di sisi klien): tabel terkunci, akses hanya lewat
+// RPC get_progress/put_progress yang meminta kode sinkron rahasia per pengguna (lihat supabase/schema.sql).
+export const SYNC = {
+  url: 'https://aqfbkcmyugsyevdraqhq.supabase.co',
+  key: 'sb_publishable_MqhGtsGRj0UmR--KLYBbuw_IKsCkOb_',
+};

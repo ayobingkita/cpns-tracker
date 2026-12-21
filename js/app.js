@@ -1,6 +1,7 @@
 // UI: render string-template + event delegation. Tanpa framework dan tanpa build step.
 
-import { PASSING, MAX, PHASE_B_NOTE, STUDY_DAYS_COUNT } from './config.js';
+import { PASSING, MAX, PHASE_B_NOTE, STUDY_DAYS_COUNT, SYNC } from './config.js';
+import { loadConfig, saveConfig, clearConfig, newCode, pull, push, decide } from './sync.js';
 import { todayWIB, formatDay, formatRange, weekdayShort } from './dates.js';
 import {
   buildSchedule, nextSession, isDone, progress, doneCount, setSessionDone, setItem, phaseLabel,
@@ -49,7 +50,22 @@ const viewFromHash = () => {
   return VIEWS.some((v) => v.id === h) ? h : 'beranda';
 };
 // ui.sheet: pop-up yang sedang terbuka ({type:'session', id} atau {type:'sync'}); ui.group: grup jadwal yang dipilih.
-const ui = { pendingDays: null, msg: '', view: viewFromHash(), group: null, sheet: null };
+const ui = { pendingDays: null, msg: '', view: viewFromHash(), group: null, sheet: null, friendLink: '' };
+
+// ---------- Sinkron (opsional; aktif jika perangkat punya kode sinkron) ----------
+const sy = { code: (loadConfig() || {}).code || null, status: 'idle', at: null, busy: false, again: false, timer: null };
+const syncCfg = () => (sy.code ? { url: SYNC.url, key: SYNC.key, code: sy.code } : null);
+const inviteLink = (code) => `${location.origin}${location.pathname}#sync=${code}`;
+
+// Tautan undangan (#sync=KODE): simpan kode di perangkat ini lalu bersihkan alamat.
+(function takeInvite() {
+  const m = /^#sync=([A-Za-z0-9_-]{24,64})$/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(null, '', `${location.pathname}${location.search}#beranda`);
+  if (sy.code && sy.code !== m[1] && !confirm('Perangkat ini sudah memakai kode sinkron lain. Ganti dengan kode dari tautan ini?')) return;
+  sy.code = m[1];
+  saveConfig({ url: SYNC.url, key: SYNC.key, code: sy.code });
+}());
 
 function makeSchedule() {
   return buildSchedule({
@@ -59,6 +75,48 @@ function makeSchedule() {
 
 function persist() {
   storageOk = save(state);
+  scheduleSync();
+}
+
+function adoptRemote(r) {
+  const s = normalize(r.data);
+  if (!s) return;
+  state = s;
+  save(state, undefined, false); // jangan ubah cap waktu
+  rebuild();
+  focusId = null;
+  ui.pendingDays = null;
+  render();
+}
+
+async function syncNow() {
+  const c = syncCfg();
+  if (!c) return;
+  if (sy.busy) { sy.again = true; return; }
+  sy.busy = true;
+  try {
+    const r = await pull(c);
+    const act = decide(state.updatedAt, r && r.updatedAt);
+    if (act === 'adopt') adoptRemote(r);
+    else if (act === 'push') {
+      const w = await push(c, state);
+      if (w && decide(state.updatedAt, w.updatedAt) === 'adopt') adoptRemote(w);
+    }
+    sy.status = 'ok';
+    sy.at = new Date();
+  } catch {
+    sy.status = 'error';
+  } finally {
+    sy.busy = false;
+    if (ui.view === 'atur') render();
+    if (sy.again) { sy.again = false; syncNow(); }
+  }
+}
+
+function scheduleSync() {
+  if (!sy.code) return;
+  clearTimeout(sy.timer);
+  sy.timer = setTimeout(syncNow, 1200);
 }
 
 function rebuild() {
@@ -264,6 +322,27 @@ function timelineViewHTML() {
 }
 
 // ---- Pengaturan: satu panel, bagian dipisah garis ----
+function syncHTML() {
+  const time = (d) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+  const field = (id, val) => `<div class="row"><input type="text" readonly value="${esc(val)}" aria-label="Tautan" data-fk="${id}"><button type="button" class="btn-sec" data-act="sync-copy" data-target="${id}" data-fk="copy-${id}">Salin</button></div>`;
+  const friend = ui.friendLink ? `${field('friend-link', ui.friendLink)}<p class="hint">Kirim tautan ini ke satu orang saja. Siapa pun yang membukanya bisa melihat dan mengubah progres itu.</p>` : '';
+  const friendBtn = `<button type="button" class="btn-sec" data-act="sync-friend" data-fk="sync-friend">Buat tautan untuk orang lain</button>`;
+  if (!sy.code) {
+    return `<section class="sec"><span class="lbl">Sinkron antar perangkat</span>
+      <p class="hint">Aktifkan agar progres sama di HP dan laptop. Perangkat lain cukup membuka tautan khusus sekali saja.</p>
+      <button type="button" class="btn-sec" data-act="sync-on" data-fk="sync-on">Aktifkan sinkron</button></section>
+      <section class="sec"><span class="lbl">Untuk orang lain</span><p class="hint">Buat tautan pribadi untuk teman, supaya progresnya tersimpan terpisah dan sinkron di perangkatnya.</p>${friend}${friendBtn}</section>`;
+  }
+  const st = sy.status === 'error' ? 'Belum tersambung. Progres aman di perangkat ini dan akan dicoba lagi.'
+    : sy.at ? `Tersinkron pukul ${time(sy.at)}.` : 'Menyinkronkan…';
+  return `<section class="sec"><span class="lbl">Sinkron antar perangkat: aktif</span>
+      <p class="hint${sy.status === 'error' ? ' bad' : ''}" role="status">${st}</p>
+      <p class="hint">Buka tautan ini di perangkat lain milikmu (rahasia, jangan dibagikan):</p>${field('own-link', inviteLink(sy.code))}
+      <button type="button" class="btn-sec" data-act="sync-now" data-fk="sync-now">Sinkronkan sekarang</button>
+      <button type="button" class="btn-sec" data-act="sync-off" data-fk="sync-off">Matikan sinkron di perangkat ini</button></section>
+    <section class="sec"><span class="lbl">Untuk orang lain</span><p class="hint">Buat tautan pribadi untuk teman, supaya progresnya tersimpan terpisah.</p>${friend}${friendBtn}</section>`;
+}
+
 function aturHTML() {
   const days = ui.pendingDays || state.settings.studyDays;
   const chips = [1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="chip"><input type="checkbox" data-day="${d}" data-fk="day:${d}"${days.includes(d) ? ' checked' : ''}><span>${weekdayShort(d)}</span></label>`).join('');
@@ -271,7 +350,8 @@ function aturHTML() {
   return `<div class="panel sections">
     <section class="sec"><fieldset class="field"><legend>Hari belajar</legend><div class="chips">${chips}</div>
       <p class="hint${need ? ' bad' : ''}" role="status">${need ? `Pilih tepat ${STUDY_DAYS_COUNT} hari (${days.length}/${STUDY_DAYS_COUNT}). Jadwal belum berubah.` : `${days.length}/${STUDY_DAYS_COUNT} hari dipilih.`}</p></fieldset></section>
-    <section class="sec"><p class="hint">Progres tersimpan otomatis di browser ini. Jangan hapus data situs atau memakai mode penyamaran, dan buka alamat yang sama di perangkat yang sama.</p>
+    ${syncHTML()}
+    <section class="sec"><p class="hint">Progres tersimpan otomatis di browser ini. Tanpa sinkron, jangan hapus data situs atau memakai mode penyamaran.</p>
       <button type="button" class="btn-sec danger" data-act="reset" data-fk="reset">Reset semua progres</button></section></div>`;
 }
 
@@ -464,8 +544,8 @@ async function importBackup(file) {
 function resetAll() {
   if (!confirm('Hapus semua progres, skor, dan topik di browser ini? Tindakan ini tidak bisa dibatalkan.')) return;
   state = defaultState();
-  clear();
-  storageOk = true;
+  if (sy.code) persist(); // beri cap waktu baru agar reset ikut tersinkron
+  else { clear(); storageOk = true; }
   rebuild();
   focusId = null;
   ui.pendingDays = null;
@@ -490,6 +570,15 @@ document.addEventListener('click', (e) => {
     case 'export': downloadBackup(); break;
     case 'import': $('#import-file').click(); break;
     case 'reset': resetAll(); break;
+    case 'sync-on': sy.code = newCode(); saveConfig({ url: SYNC.url, key: SYNC.key, code: sy.code }); sy.status = 'idle'; state.updatedAt = state.updatedAt || new Date().toISOString(); render(); syncNow(); break;
+    case 'sync-off': if (confirm('Matikan sinkron di perangkat ini? Progres di sini tetap ada, tapi tidak lagi ikut sinkron.')) { sy.code = null; sy.at = null; clearConfig(); render(); } break;
+    case 'sync-now': sy.status = 'idle'; sy.at = null; render(); syncNow(); break;
+    case 'sync-friend': ui.friendLink = inviteLink(newCode()); render(); break;
+    case 'sync-copy': {
+      const el = $(`[data-fk="${b.dataset.target}"]`);
+      if (el) { el.select(); try { navigator.clipboard.writeText(el.value); announce('Tautan disalin.'); } catch { /* tersalin manual */ } }
+      break;
+    }
     case 'topic-add': addTopic(); break;
     case 'topic-del': removeTopic(b.dataset.id); break;
     case 'open-session': openSheet({ type: 'session', id: b.dataset.id }); break;
@@ -579,10 +668,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const t = todayWIB();
   if (t !== today) { today = t; render(); }
+  syncNow();
 });
+window.addEventListener('online', syncNow);
 
 render();
 document.documentElement.classList.add('ready');
+syncNow();
 // Minta browser menjaga data agar tidak dibersihkan otomatis saat ruang penyimpanan menipis.
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* tidak apa-apa */ }
 
