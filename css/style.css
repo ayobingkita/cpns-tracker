@@ -451,7 +451,11 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 }
 
 /* ---- Sinkron ---- */
-.sec > .row, .sec > .btn-sec + .btn-sec, .sec > .row + .btn-sec, .sec > .hint + .row { margin-top: var(--s3); }
+.sec > .linkrow, .sec > .btn-sec + .btn-sec, .sec > .linkrow + .btn-sec, .sec > .hint + .linkrow { margin-top: var(--s3); }
 .sec > .btn-sec + .btn-sec { margin-top: var(--s2); }
-.sec .row > input[readonly] { font-size: 0.875rem; text-overflow: ellipsis; }
 .sec .lbl { display: block; font-weight: 600; }
+.linkrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: stretch; }
+.linkchip { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 0.875rem; overflow: hidden; white-space: nowrap; }
+.linkchip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.linkchip > span:not(.sr-only) { color: var(--muted); flex: none; }
+.linkrow > .btn-sec { flex: 0 0 auto; }

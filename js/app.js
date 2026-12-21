@@ -324,7 +324,7 @@ function timelineViewHTML() {
 // ---- Pengaturan: satu panel, bagian dipisah garis ----
 function syncHTML() {
   const time = (d) => d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
-  const field = (id, val) => `<div class="row"><input type="text" readonly value="${esc(val)}" aria-label="Tautan" data-fk="${id}"><button type="button" class="btn-sec" data-act="sync-copy" data-target="${id}" data-fk="copy-${id}">Salin</button></div>`;
+  const field = (id, val) => `<div class="linkrow"><span class="linkchip" id="${id}"><b>${esc(location.host + location.pathname.replace(/\/$/, ''))}</b><span aria-hidden="true">#sync=\u2022\u2022\u2022\u2022\u2022\u2022</span><span class="sr-only">Tautan rahasia disembunyikan</span></span><button type="button" class="btn-sec" data-act="sync-copy" data-link="${esc(val)}" data-fk="copy-${id}">Salin</button>${navigator.share ? `<button type="button" class="btn-sec" data-act="sync-share" data-link="${esc(val)}" data-fk="share-${id}">Bagikan</button>` : ''}</div>`;
   const friend = ui.friendLink ? `${field('friend-link', ui.friendLink)}<p class="hint">Kirim tautan ini ke satu orang saja. Siapa pun yang membukanya bisa melihat dan mengubah progres itu.</p>` : '';
   const friendBtn = `<button type="button" class="btn-sec" data-act="sync-friend" data-fk="sync-friend">Buat tautan untuk orang lain</button>`;
   if (!sy.code) {
@@ -574,11 +574,10 @@ document.addEventListener('click', (e) => {
     case 'sync-off': if (confirm('Matikan sinkron di perangkat ini? Progres di sini tetap ada, tapi tidak lagi ikut sinkron.')) { sy.code = null; sy.at = null; clearConfig(); render(); } break;
     case 'sync-now': sy.status = 'idle'; sy.at = null; render(); syncNow(); break;
     case 'sync-friend': ui.friendLink = inviteLink(newCode()); render(); break;
-    case 'sync-copy': {
-      const el = $(`[data-fk="${b.dataset.target}"]`);
-      if (el) { el.select(); try { navigator.clipboard.writeText(el.value); announce('Tautan disalin.'); } catch { /* tersalin manual */ } }
+    case 'sync-copy':
+      navigator.clipboard.writeText(b.dataset.link).then(() => { b.textContent = 'Tersalin'; announce('Tautan disalin.'); setTimeout(() => { b.textContent = 'Salin'; }, 1800); }, () => announce('Gagal menyalin.'));
       break;
-    }
+    case 'sync-share': navigator.share({ title: 'CPNS Tracker', text: 'Buka tautan ini untuk memakai CPNS Tracker:', url: b.dataset.link }).catch(() => {}); break;
     case 'topic-add': addTopic(); break;
     case 'topic-del': removeTopic(b.dataset.id); break;
     case 'open-session': openSheet({ type: 'session', id: b.dataset.id }); break;
