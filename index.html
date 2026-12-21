@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CPNS Tracker 2026</title>
 <meta name="description" content="Tracker dan checklist belajar SKD dan SKB CPNS 2026: jadwal sesi, progres, dan timeline seleksi.">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#12161d" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f0fdfa">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/CalSans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/DMSans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <link rel="modulepreload" href="js/schedule.js">
 <link rel="modulepreload" href="js/store.js">
@@ -27,10 +28,17 @@
     <div id="head-body"></div>
   </header>
   <main>
-    <section id="next" class="card" aria-labelledby="next-h" data-region="next"></section>
-    <section id="schedule" aria-labelledby="schedule-h" data-region="sched"></section>
-    <section id="timeline" aria-label="Timeline CPNS" data-region="tl"></section>
-    <section id="settings" aria-label="Pengaturan" data-region="set"></section>
+    <div class="dash">
+      <section id="next" class="card" aria-labelledby="next-h" data-region="next"></section>
+      <aside id="side" class="side" aria-label="Progres dan tahap seleksi" data-region="side"></aside>
+    </div>
+    <div class="lower">
+      <section id="schedule" aria-labelledby="schedule-h" data-region="sched"></section>
+      <div class="lower-side">
+        <section id="timeline" aria-label="Timeline CPNS" data-region="tl"></section>
+        <section id="settings" aria-label="Pengaturan" data-region="set"></section>
+      </div>
+    </div>
   </main>
   <div id="cta" class="cta" data-region="cta"></div>
 </div>

@@ -4,10 +4,11 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 
 ## Stack dan aturan
 - HTML + CSS + JS murni (ES modules). Tanpa framework, build step, atau font eksternal. Total transfer target < 80 KB.
-- Satu halaman satu kolom (maks 640px). Tanpa router, hero, ikon dekoratif, gradient, atau animasi berlebihan. Light/dark otomatis.
+- Font lokal di `fonts/` (Cal Sans untuk judul/angka besar, DM Sans variabel untuk teks; lisensi OFL). woff2 hasil subset (Latin dasar U+0020–007E + – — ‘ ’ “ ” • … → ← × · ², ~44 KB; DM Sans dibatasi bobot 400–700). Karakter di luar itu jatuh ke font sistem; bila menambah bobot/karakter, subset ulang dari zip di `font/`. Cal Sans hanya satu bobot: jangan beri `font-weight` tebal pada judul. Folder `font/` berisi zip sumber (untracked).
+- Satu halaman berbentuk dasbor (21 Des 2026): ponsel satu kolom; layar >= 900px dua kolom (kartu sesi + panel progres di atas, jadwal + timeline/pengaturan di bawah), lebar maks 1120px. Tanpa router, hero, ikon dekoratif, gradient, atau animasi berlebihan. Tema terang saja (palet Fresh Teal: latar #f0fdfa, aksen #0f766e, sorotan #f97316 hanya untuk garis/titik, bukan teks); mode gelap dihapus atas permintaan pengguna.
 - Di luar cakupan (jangan dibuat): login, backend, notifikasi, gamifikasi, bank soal, timer try out, banyak tema, blog.
 - Gaya visual mengikuti brief (tenang, fungsional), bukan arahan "distinctive" dari skill frontend-design.
-- Skill Impeccable (pbakaus/impeccable v4.13.16, Apache 2.0) terpasang lokal di `.claude/skills/impeccable/` (di-gitignore): hanya teks instruksi, TANPA `scripts/`, agent, dan hook (hook-nya mengeksekusi kode unduhan otomatis; jangan dipasang tanpa persetujuan). Brief proyek ini menang atas arahan "bold" skill tersebut. Hasil audit: 18/20; semua temuan sudah diperbaiki (kontras placeholder, `scroll-padding-bottom` untuk bilah sticky, teks SR untuk `*`, tanpa glif ikon).
+- Skill Impeccable (pbakaus/impeccable v4.13.16, Apache 2.0) terpasang lokal di `.claude/skills/impeccable/` (di-gitignore): hanya teks instruksi, TANPA `scripts/`, agent, dan hook (hook-nya mengeksekusi kode unduhan otomatis; jangan dipasang tanpa persetujuan). Brief proyek ini menang atas arahan "bold" skill tersebut. Hasil audit: 18/20; semua temuan sudah diperbaiki (kontras placeholder, `scroll-padding-bottom` untuk bilah sticky, teks SR untuk `*`, tanpa glif ikon). Lintasan layout (21 Des 2026): ritme spasi lewat `--gap-group` (12px, antar akordeon) dan `--gap-block` (24px, kartu utama ke daftar); teks timeline sejajar dengan judul sesi.
 
 ## Arsitektur
 - `js/schedule.js`: fungsi murni (tanpa DOM/localStorage); semua tanggal sesi dihitung dari `START_DATE` + hari belajar. Dites di `tests/`.
@@ -20,8 +21,8 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Sesi berikutnya = sesi tampak paling awal yang belum selesai; tidak ada geser otomatis. Kartu tetap menampilkan sesi yang baru ditandai (tombol jadi "batal") sampai "Lanjut" atau muat ulang.
 - Hari belajar wajib tepat 3; memilih hari ke-4 menggantikan yang paling lama dipilih. Jadwal baru berubah saat jumlah tepat 3.
 - Buffer SKD (1–21 Feb) sesi bertanggal >= "Tanggal SKD-ku" disembunyikan. Fase B: 9 slot hari belajar 8–28 Mar + B10 tetap 29 Mar. Slot materi teknis (B02–B07) dibagi dari topik buatan pengguna.
-- Statistik "sesi selesai X/Y" menghitung semua sesi tampak (Fase A + buffer + B).
-- Tombol utama sticky di bawah di semua lebar layar (tidak dipindah ke kartu pada tablet/desktop).
+- Statistik "sesi selesai X/Y" menghitung semua sesi tampak (Fase A + buffer + B). Dasbor: 4 kartu ringkasan (hitung mundur, sesi selesai, skor try out terakhir, tahap timeline sekarang/berikutnya) dan panel progres per fase (A, buffer, B) plus 3 tahap seleksi terdekat; semuanya hanya turunan dari state yang sudah ada.
+- Tombol utama sticky di bawah pada layar < 900px; pada layar >= 900px tombol pindah ke dalam kartu sesi (dua tombol di DOM, satu disembunyikan lewat CSS: `data-fk` `cta` dan `cta-card`).
 - Service worker cache-first: naikkan `CACHE` di `sw.js` setiap rilis.
 - Deploy: GitHub Pages, repo publik. Tidak ada kredensial di repo.
 - Sinkron (Tahap 2, `js/sync.js` + `supabase/schema.sql`): opsional, dikonfigurasi di Pengaturan per perangkat (kunci `cpns-tracker:sync`, tidak ikut ekspor). Akses hanya lewat RPC `get_progress`/`put_progress` dengan kode sinkron rahasia (RLS tanpa policy). Dokumen utuh, last-write-wins via `updatedAt`; `store.save(state, storage, false)` dipakai saat mengadopsi data server agar cap waktu tidak berubah. Teruji hanya terhadap mock (`tools/mock-supabase.mjs`), belum terhadap proyek Supabase sungguhan.

@@ -171,11 +171,40 @@ function headHTML() {
   const to = last
     ? `<dt>skor try out terakhir</dt><dd>${last.total}<small class="${last.allPass ? 'ok' : 'bad'}">${last.allPass ? 'lulus' : 'belum lulus'}</small></dd>`
     : '<dt>skor try out terakhir</dt><dd>–</dd>';
+  const stage = TIMELINE.find((m) => milestoneStatus(m, today) === 'current');
+  const upcoming = TIMELINE.find((m) => milestoneStatus(m, today) === 'upcoming');
+  const stageLbl = stage ? 'tahap sekarang' : upcoming ? 'tahap berikutnya' : 'timeline';
+  const stageVal = stage ? stage.title : upcoming ? upcoming.title : 'Selesai';
   return `<dl class="stats" aria-label="Ringkasan">
     <div><dt>${cdLbl}</dt><dd>${esc(cdVal)}</dd></div>
     <div><dt>sesi selesai</dt><dd>${done}/${total}</dd></div>
-    <div>${to}</div></dl>
+    <div>${to}</div>
+    <div><dt>${stageLbl}</dt><dd class="sm">${esc(stageVal)}</dd></div></dl>
     ${storageOk ? '' : '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Progres hilang saat tab ditutup.</p>'}`;
+}
+
+/** Panel samping dasbor: progres per fase dan tahap seleksi terdekat. */
+function sideHTML() {
+  const total = sched.sessions.length;
+  const done = doneCount(sched.sessions, state.checks);
+  const row = (name, d, n) => {
+    const pct = n ? Math.round((d / n) * 100) : 0;
+    return `<li class="prog"><div class="prog-top"><span class="prog-name">${esc(name)}</span><span class="prog-n">${d}/${n}</span></div>
+      <div class="bar" aria-hidden="true"><span style="width:${pct}%"></span></div></li>`;
+  };
+  const phases = [['A', 'Fase A: SKD'], ['A2', 'Buffer SKD'], ['B', 'Fase B: SKB']];
+  const rows = phases.map(([ph, name]) => {
+    const list = sched.sessions.filter((x) => x.phase === ph);
+    return list.length ? row(name, doneCount(list, state.checks), list.length) : '';
+  }).join('');
+  const soon = TIMELINE.filter((m) => milestoneStatus(m, today) !== 'past').slice(0, 3).map((m) => {
+    const cur = milestoneStatus(m, today) === 'current';
+    return `<li class="up${cur ? ' now' : ''}"><span class="up-t">${esc(m.title)}${m.verify ? ' <span aria-hidden="true">*</span><span class="sr-only"> (perlu verifikasi)</span>' : ''}</span>
+      <span class="up-d">${formatRange(m.start, m.end, { year: true })}${cur ? ' · <strong>Sekarang</strong>' : ''}</span></li>`;
+  }).join('');
+  return `<div class="panel"><h2 class="panel-h">Progres belajar</h2>
+    <ul class="prog-list">${row('Semua sesi', done, total)}${rows}</ul></div>
+    ${soon ? `<div class="panel"><h2 class="panel-h">Tahap seleksi terdekat</h2><ol class="up-list">${soon}</ol></div>` : ''}`;
 }
 
 function nextHTML(s) {
@@ -188,13 +217,17 @@ function nextHTML(s) {
     <p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p>
     <h3 class="s-title">${esc(s.title)}</h3>
     ${checklistHTML(s)}${scoreHTML(s)}
-    ${after ? `<button type="button" class="btn-sec" data-act="next" data-fk="next">Lanjut: ${esc(after.title)}</button>` : ''}`;
+    ${after ? `<button type="button" class="btn-sec" data-act="next" data-fk="next">Lanjut: ${esc(after.title)}</button>` : ''}
+    ${ctaButton(s, 'cta-card', ' card-cta')}`;
+}
+
+function ctaButton(s, fk, extra = '') {
+  const done = isDone(s, state.checks);
+  return `<button type="button" class="btn-main${extra}${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="${fk}">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button>`;
 }
 
 function ctaHTML(s) {
-  if (!s) return '';
-  const done = isDone(s, state.checks);
-  return `<button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="cta">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button>`;
+  return s ? ctaButton(s, 'cta') : '';
 }
 
 const isOpen = (key, def) => (ui.open.has(key) ? ui.open.get(key) : def);
@@ -204,7 +237,7 @@ function sessionHTML(s) {
   const done = isDone(s, state.checks);
   const st = done
     ? '<span>Selesai</span>'
-    : p.done ? `<span>${p.done}/${p.total}</span>` : '';
+    : p.done ? `<span class="part">${p.done}/${p.total}</span>` : '';
   const key = `s:${s.id}`;
   return `<details class="ses${done ? ' done' : ''}" data-key="${key}"${isOpen(key, false) ? ' open' : ''}>
     <summary><span class="s-main"><span class="s-date">${formatDay(s.date)} · ${phaseLabel(s)}</span><span class="s-name">${esc(s.title)}</span></span><span class="s-state">${st}</span></summary>
@@ -286,6 +319,7 @@ function render() {
   const cur = currentSession();
   $('#head-body').innerHTML = headHTML();
   $('#next').innerHTML = nextHTML(cur);
+  $('#side').innerHTML = sideHTML();
   $('#cta').innerHTML = ctaHTML(cur);
   $('#schedule').innerHTML = scheduleHTML();
   $('#timeline').innerHTML = timelineHTML();
