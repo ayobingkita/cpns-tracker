@@ -6,7 +6,7 @@
 <title>CPNS Tracker 2026</title>
 <meta name="description" content="Tracker dan checklist belajar SKD dan SKB CPNS 2026: jadwal sesi, progres, dan timeline seleksi.">
 <meta name="color-scheme" content="light">
-<meta name="theme-color" content="#f0fdfa">
+<meta name="theme-color" content="#f8f5ff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -22,26 +22,18 @@
 <link rel="modulepreload" href="data/timeline.js">
 </head>
 <body>
-<div class="page">
-  <header class="head" data-region="head">
-    <h1>CPNS Tracker</h1>
-    <div id="head-body"></div>
-  </header>
-  <main>
-    <div class="dash">
-      <section id="next" class="card" aria-labelledby="next-h" data-region="next"></section>
-      <aside id="side" class="side" aria-label="Progres dan tahap seleksi" data-region="side"></aside>
-    </div>
-    <div class="lower">
-      <section id="schedule" aria-labelledby="schedule-h" data-region="sched"></section>
-      <div class="lower-side">
-        <section id="timeline" aria-label="Timeline CPNS" data-region="tl"></section>
-        <section id="settings" aria-label="Pengaturan" data-region="set"></section>
-      </div>
-    </div>
-  </main>
-  <div id="cta" class="cta" data-region="cta"></div>
+<div class="shell">
+  <nav id="nav" class="nav" aria-label="Menu utama" data-region="nav"></nav>
+  <div class="page">
+    <header class="head">
+      <p class="brand brand-m">CPNS Tracker 2026</p>
+      <h1 id="page-title">CPNS Tracker</h1>
+    </header>
+    <main id="view" data-region="view"></main>
+    <div id="cta" class="cta" data-region="cta"></div>
+  </div>
 </div>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-h" data-region="sheet"></dialog>
 <p id="live" class="sr-only" aria-live="polite"></p>
 <noscript><p class="page">Aplikasi ini membutuhkan JavaScript.</p></noscript>
 <script type="module" src="js/app.js"></script>

@@ -7,17 +7,49 @@ import {
   currentGroupKey, scoreResult, latestTryout, countdown, milestoneStatus,
 } from './schedule.js';
 import { load, save, clear, defaultState, exportJSON, parseImport, validStudyDays, normalize } from './store.js';
-import * as sync from './sync.js';
 import { TIMELINE } from '../data/timeline.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Ikon fungsional (SVG inline, garis 2px). Hanya penanda bagian penting; bukan dekorasi.
+const ICONS = {
+  home: '<path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-6h6v6"/>',
+  chevl: '<path d="m15 6-6 6 6 6"/>',
+  chevr: '<path d="m9 6 6 6-6 6"/>',
+  chevd: '<path d="m6 9 6 6 6-6"/>',
+  tick: '<path d="m6 12 4 4 8-8"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  days: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  book: '<path d="M2 4h7a3 3 0 0 1 3 3v14a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v14a2 2 0 0 1 2-2h8z"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/>',
+  flag: '<path d="M4 22V4M4 4h13l-2.5 4L17 12H4"/>',
+  sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+};
+/** tone: p = ungu (belajar), m = magenta (ujian/tenggat). */
+const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+const ico = (name, tone = 'p') => `<span class="ico-chip tone-${tone}" aria-hidden="true">${svg(name)}</span>`;
+
 let { state, ok: storageOk } = load();
 let today = todayWIB();
 let sched = makeSchedule();
 let focusId = null; // sesi yang sedang tampil di kartu (tetap sampai "Lanjut" atau muat ulang)
-const ui = { open: new Map(), pendingDays: null, msg: '' };
+// Halaman (tampilan) dipilih lewat hash URL: #beranda, #jadwal, #timeline, #atur.
+const VIEWS = [
+  { id: 'beranda', label: 'Beranda', icon: 'home', title: 'Beranda' },
+  { id: 'jadwal', label: 'Jadwal', icon: 'days', title: 'Jadwal belajar' },
+  { id: 'timeline', label: 'Timeline', icon: 'flag', title: 'Timeline seleksi' },
+  { id: 'atur', label: 'Pengaturan', icon: 'sliders', title: 'Pengaturan' },
+];
+const viewFromHash = () => {
+  const h = location.hash.replace(/^#\/?/, '');
+  return VIEWS.some((v) => v.id === h) ? h : 'beranda';
+};
+// ui.sheet: pop-up yang sedang terbuka ({type:'session', id} atau {type:'sync'}); ui.group: grup jadwal yang dipilih.
+const ui = { pendingDays: null, msg: '', view: viewFromHash(), group: null, sheet: null };
 
 function makeSchedule() {
   return buildSchedule({
@@ -27,88 +59,6 @@ function makeSchedule() {
 
 function persist() {
   storageOk = save(state);
-  schedulePush();
-}
-
-// ---------- Sinkron (opsional) ----------
-let syncCfg = sync.loadConfig();
-let syncTimer = null;
-let syncBusy = false;
-ui.syncMsg = '';
-
-function syncStatus(msg) {
-  ui.syncMsg = msg;
-  const el = $('[data-sync-status]');
-  if (el) el.textContent = msg;
-}
-
-const clock = () => new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace('.', ':');
-const hasProgress = (s) => Object.keys(s.checks).length > 0 || Object.keys(s.scores).length > 0 || s.skbTopics.length > 0;
-
-function schedulePush() {
-  if (!syncCfg) return;
-  clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => syncNow(), 1500);
-}
-
-function adopt(remote) {
-  const next = normalize(remote.data);
-  if (!next) throw new Error('data server tidak dikenali');
-  next.updatedAt = remote.updatedAt;
-  state = next;
-  storageOk = save(state, undefined, false);
-  ui.pendingDays = null;
-  focusId = null;
-  rebuild();
-  render();
-}
-
-/** Dua arah: ambil dari server jika lebih baru, kirim jika lokal lebih baru. */
-async function syncNow({ first = false } = {}) {
-  if (!syncCfg || syncBusy) return;
-  syncBusy = true;
-  try {
-    syncStatus('Menyinkronkan…');
-    const remote = await sync.pull(syncCfg);
-    let act = sync.decide(state.updatedAt, remote && remote.updatedAt);
-    if (first && act === 'adopt' && hasProgress(state) &&
-        !confirm('Server sudah berisi progres lain. OK = pakai data server (data di perangkat ini diganti). Batal = kirim data perangkat ini ke server.')) {
-      state.updatedAt = new Date().toISOString();
-      save(state, undefined, false);
-      act = 'push';
-    }
-    if (act === 'adopt') adopt(remote);
-    else if (act === 'push') await sync.push(syncCfg, state);
-    syncStatus(`Tersinkron ${clock()}`);
-  } catch (e) {
-    syncStatus(navigator.onLine === false ? 'Offline. Akan disinkronkan saat online.' : `Gagal sinkron (${e.message}). Akan dicoba lagi.`);
-  } finally {
-    syncBusy = false;
-  }
-}
-
-function syncFormValues() {
-  return { url: $('#sync-url').value.trim(), key: $('#sync-key').value.trim(), code: $('#sync-code').value.trim() };
-}
-
-async function enableSync() {
-  const cfg = syncFormValues();
-  if (!sync.validConfig(cfg)) {
-    syncStatus('Isi URL https, kunci anon/publishable, dan kode (24–64 karakter huruf/angka/-/_).');
-    return;
-  }
-  syncCfg = { ...cfg, url: cfg.url.replace(/\/+$/, '') };
-  sync.saveConfig(syncCfg);
-  await syncNow({ first: true });
-  render();
-}
-
-function disableSync() {
-  clearTimeout(syncTimer);
-  syncCfg = null;
-  sync.clearConfig();
-  ui.syncMsg = 'Sinkron dimatikan. Data di perangkat ini tetap ada.';
-  render();
 }
 
 function rebuild() {
@@ -160,52 +110,30 @@ function scoreHTML(s) {
     <p class="score-sum" data-score-sum data-state="${line.state}">${line.text}</p></fieldset>`;
 }
 
-function headHTML() {
+// ---- Navigasi: bilah bawah di ponsel, sidebar di layar lebar (CSS yang membedakan) ----
+function navHTML() {
+  const items = VIEWS.map((v) => `<li><a class="nav-a" href="#${v.id}" data-fk="nav:${v.id}"${ui.view === v.id ? ' aria-current="page"' : ''}>${svg(v.icon)}<span>${v.label}</span></a></li>`).join('');
+  return `<p class="brand brand-d">CPNS Tracker<small>2026</small></p><ul>${items}</ul>`;
+}
+
+// ---- Beranda ----
+function statsInner() {
   const cd = countdown(state.settings.skdDate, today);
-  let cdVal = String(cd.days), cdLbl = cd.estimated ? 'hari menuju periode SKD' : 'hari menuju SKD';
+  let cdVal = String(cd.days), cdLbl = cd.estimated ? 'hari ke periode SKD' : 'hari ke SKD';
   if (cd.days === 0) { cdVal = 'Hari ini'; cdLbl = cd.estimated ? 'awal periode SKD' : 'hari SKD'; }
   if (cd.days < 0) { cdVal = 'Lewat'; cdLbl = cd.estimated ? 'awal periode SKD' : 'tanggal SKD'; }
   const total = sched.sessions.length;
   const done = doneCount(sched.sessions, state.checks);
   const last = latestTryout(sched.all, state.scores);
-  const to = last
-    ? `<dt>skor try out terakhir</dt><dd>${last.total}<small class="${last.allPass ? 'ok' : 'bad'}">${last.allPass ? 'lulus' : 'belum lulus'}</small></dd>`
-    : '<dt>skor try out terakhir</dt><dd>–</dd>';
-  const stage = TIMELINE.find((m) => milestoneStatus(m, today) === 'current');
-  const upcoming = TIMELINE.find((m) => milestoneStatus(m, today) === 'upcoming');
-  const stageLbl = stage ? 'tahap sekarang' : upcoming ? 'tahap berikutnya' : 'timeline';
-  const stageVal = stage ? stage.title : upcoming ? upcoming.title : 'Selesai';
-  return `<dl class="stats" aria-label="Ringkasan">
-    <div><dt>${cdLbl}</dt><dd>${esc(cdVal)}</dd></div>
-    <div><dt>sesi selesai</dt><dd>${done}/${total}</dd></div>
-    <div>${to}</div>
-    <div><dt>${stageLbl}</dt><dd class="sm">${esc(stageVal)}</dd></div></dl>
-    ${storageOk ? '' : '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Progres hilang saat tab ditutup.</p>'}`;
+  const toVal = last
+    ? `${last.total}<small class="${last.allPass ? 'ok' : 'bad'}">${last.allPass ? 'lulus' : 'belum lulus'}</small>`
+    : '–';
+  const stat = (icon, tone, label, value) => `<div><dt>${ico(icon, tone)}<span>${label}</span></dt><dd>${value}</dd></div>`;
+  return `${stat('cal', 'm', cdLbl, esc(cdVal))}${stat('check', 'p', 'sesi selesai', `${done}/${total}`)}${stat('trophy', 'm', 'try out terakhir', toVal)}`;
 }
 
-/** Panel samping dasbor: progres per fase dan tahap seleksi terdekat. */
-function sideHTML() {
-  const total = sched.sessions.length;
-  const done = doneCount(sched.sessions, state.checks);
-  const row = (name, d, n) => {
-    const pct = n ? Math.round((d / n) * 100) : 0;
-    return `<li class="prog"><div class="prog-top"><span class="prog-name">${esc(name)}</span><span class="prog-n">${d}/${n}</span></div>
-      <div class="bar" aria-hidden="true"><span style="width:${pct}%"></span></div></li>`;
-  };
-  const phases = [['A', 'Fase A: SKD'], ['A2', 'Buffer SKD'], ['B', 'Fase B: SKB']];
-  const rows = phases.map(([ph, name]) => {
-    const list = sched.sessions.filter((x) => x.phase === ph);
-    return list.length ? row(name, doneCount(list, state.checks), list.length) : '';
-  }).join('');
-  const soon = TIMELINE.filter((m) => milestoneStatus(m, today) !== 'past').slice(0, 3).map((m) => {
-    const cur = milestoneStatus(m, today) === 'current';
-    return `<li class="up${cur ? ' now' : ''}"><span class="up-t">${esc(m.title)}${m.verify ? ' <span aria-hidden="true">*</span><span class="sr-only"> (perlu verifikasi)</span>' : ''}</span>
-      <span class="up-d">${formatRange(m.start, m.end, { year: true })}${cur ? ' · <strong>Sekarang</strong>' : ''}</span></li>`;
-  }).join('');
-  return `<div class="panel"><h2 class="panel-h">Progres belajar</h2>
-    <ul class="prog-list">${row('Semua sesi', done, total)}${rows}</ul></div>
-    ${soon ? `<div class="panel"><h2 class="panel-h">Tahap seleksi terdekat</h2><ol class="up-list">${soon}</ol></div>` : ''}`;
-}
+/** Tiga ringkasan dalam satu panel, dipisah garis. */
+const statsHTML = () => `<dl id="stats" class="panel stats" aria-label="Ringkasan">${statsInner()}</dl>`;
 
 function nextHTML(s) {
   if (!s) {
@@ -213,10 +141,10 @@ function nextHTML(s) {
   }
   const done = isDone(s, state.checks);
   const after = done ? nextSession(sched.sessions, state.checks, s.id) : null;
-  return `<h2 id="next-h">${done ? 'Sesi selesai' : 'Sesi berikutnya'}</h2>
+  return `<h2 id="next-h" class="h-ico">${ico('book')}<span>${done ? 'Sesi selesai' : 'Sesi berikutnya'}</span></h2>
     <p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p>
     <h3 class="s-title">${esc(s.title)}</h3>
-    ${checklistHTML(s)}${scoreHTML(s)}
+    <div class="card-body">${checklistHTML(s)}${scoreHTML(s)}</div>
     ${after ? `<button type="button" class="btn-sec" data-act="next" data-fk="next">Lanjut: ${esc(after.title)}</button>` : ''}
     ${ctaButton(s, 'cta-card', ' card-cta')}`;
 }
@@ -230,20 +158,34 @@ function ctaHTML(s) {
   return s ? ctaButton(s, 'cta') : '';
 }
 
-const isOpen = (key, def) => (ui.open.has(key) ? ui.open.get(key) : def);
-
-function sessionHTML(s) {
-  const p = progress(s, state.checks);
-  const done = isDone(s, state.checks);
-  const st = done
-    ? '<span>Selesai</span>'
-    : p.done ? `<span class="part">${p.done}/${p.total}</span>` : '';
-  const key = `s:${s.id}`;
-  return `<details class="ses${done ? ' done' : ''}" data-key="${key}"${isOpen(key, false) ? ' open' : ''}>
-    <summary><span class="s-main"><span class="s-date">${formatDay(s.date)} · ${phaseLabel(s)}</span><span class="s-name">${esc(s.title)}</span></span><span class="s-state">${st}</span></summary>
-    <div class="ses-body">${checklistHTML(s)}${scoreHTML(s)}</div></details>`;
+/** Progres: bar total + tiga fase, semuanya dalam satu panel. */
+function progressHTML() {
+  const total = sched.sessions.length;
+  const done = doneCount(sched.sessions, state.checks);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const phases = [['A', 'Fase A: SKD'], ['A2', 'Buffer SKD'], ['B', 'Fase B: SKB']];
+  const rows = phases.map(([ph, name]) => {
+    const list = sched.sessions.filter((x) => x.phase === ph);
+    if (!list.length) return '';
+    const d = doneCount(list, state.checks);
+    const w = Math.round((d / list.length) * 100);
+    return `<li class="prog"><div class="prog-top"><span class="prog-name">${esc(name)}</span><span class="prog-n">${d}/${list.length}</span></div>
+      <div class="bar" aria-hidden="true"><span style="width:${w}%"></span></div></li>`;
+  }).join('');
+  return `<section class="panel pad" aria-label="Progres belajar">
+    <h2 class="h-ico panel-h">${ico('chart')}<span>Progres belajar</span><span class="h-r">${pct}%</span></h2>
+    <div class="bar big" aria-hidden="true"><span style="width:${pct}%"></span></div>
+    <ul class="prog-list">${rows}</ul></section>`;
 }
 
+function berandaHTML(cur) {
+  const warn = storageOk ? '' : '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Progres hilang saat tab ditutup.</p>';
+  return `${warn}<div class="dash"><div class="dash-main">
+    <section class="card" aria-labelledby="next-h">${nextHTML(cur)}</section></div>
+    <div class="dash-side">${statsHTML()}${progressHTML()}</div></div>`;
+}
+
+// ---- Jadwal: pilih minggu lewat chip, ketuk baris untuk membuka pop-up ----
 function topicsHTML() {
   const rows = state.skbTopics.map((t) => `<li class="topic"><input type="text" maxlength="120" value="${esc(t.title)}" data-topic="${esc(t.id)}" data-fk="topic:${esc(t.id)}" aria-label="Topik SKB">
     <button type="button" class="btn-sec" data-act="topic-del" data-id="${esc(t.id)}" data-fk="topic-del:${esc(t.id)}" aria-label="Hapus topik ${esc(t.title)}">Hapus</button></li>`).join('');
@@ -253,20 +195,64 @@ function topicsHTML() {
     <button type="button" class="btn-sec" data-act="topic-add" data-fk="topic-add-btn">Tambah</button></div></div>`;
 }
 
-function scheduleHTML() {
-  const open = currentGroupKey(sched.groups, today);
-  const groups = sched.groups.map((g) => {
-    const key = `g:${g.key}`;
-    const d = doneCount(g.sessions, state.checks);
-    const sub = g.key === 'B' ? PHASE_B_NOTE : g.range;
-    return `<details class="grp" data-key="${key}"${isOpen(key, g.key === open) ? ' open' : ''}>
-      <summary><span class="g-main"><span class="g-title">${esc(g.title)}</span><span class="g-sub">${esc(sub)}</span></span><span class="g-count">${d}/${g.sessions.length}</span></summary>
-      <div class="grp-body">${g.sessions.map(sessionHTML).join('')}${g.key === 'B' ? topicsHTML() : ''}</div></details>`;
-  }).join('');
-  return `<h2 id="schedule-h">Jadwal belajar</h2>${groups}`;
+function sessionRow(s, cur) {
+  const p = progress(s, state.checks);
+  const done = isDone(s, state.checks);
+  const isNext = !done && cur && s.id === cur.id;
+  const st = done ? '<span class="s-state">Selesai</span>' : p.done ? `<span class="s-state part">${p.done}/${p.total}</span>` : '';
+  const dot = done ? `<span class="sdot ok" aria-hidden="true">${svg('tick')}</span>` : `<span class="sdot${p.done ? ' part' : ''}" aria-hidden="true"></span>`;
+  return `<li><button type="button" class="srow${done ? ' done' : ''}" data-act="open-session" data-id="${esc(s.id)}" data-fk="srow:${esc(s.id)}">
+    ${dot}<span class="s-main"><span class="s-date">${formatDay(s.date)} · ${phaseLabel(s)}</span><span class="s-name">${esc(s.title)}</span></span>
+    ${isNext ? '<span class="badge">Berikutnya</span>' : ''}${st}</button></li>`;
 }
 
-function timelineHTML() {
+/** Grup jadwal yang sedang dipilih (default: grup yang sedang berjalan hari ini). */
+function selectedGroup() {
+  const def = currentGroupKey(sched.groups, today);
+  return sched.groups.find((x) => x.key === ui.group) || sched.groups.find((x) => x.key === def) || sched.groups[0];
+}
+
+function moveGroup(delta) {
+  const i = sched.groups.indexOf(selectedGroup()) + delta;
+  if (i < 0 || i >= sched.groups.length) return;
+  ui.group = sched.groups[i].key;
+  render();
+}
+
+function jadwalHTML() {
+  const cur = currentSession();
+  const g = selectedGroup();
+  if (!g) return '<section class="panel pad"><p class="meta">Belum ada jadwal.</p></section>';
+  const def = currentGroupKey(sched.groups, today);
+  const i = sched.groups.indexOf(g);
+  const last = sched.groups.length - 1;
+  const d = doneCount(g.sessions, state.checks);
+  const pct = g.sessions.length ? Math.round((d / g.sessions.length) * 100) : 0;
+  const dots = sched.groups.map((x) => {
+    const full = doneCount(x.sessions, state.checks) === x.sessions.length;
+    return `<span class="dot${x.key === g.key ? ' on' : ''}${full ? ' full' : ''}${x.key === def ? ' now' : ''}"></span>`;
+  }).join('');
+  const isNow = g.key === def;
+  return `<section class="panel flush" aria-label="Jadwal belajar" data-swipe>
+    <div class="wk">
+      <button type="button" class="wk-arrow" data-act="group-prev" data-fk="wk-prev" aria-label="Sebelumnya"${i === 0 ? ' disabled' : ''}>${svg('chevl')}</button>
+      <button type="button" class="wk-title" data-act="open-weeks" data-fk="wk-title" aria-label="Pilih minggu, sekarang ${esc(g.title)}">
+        <span class="wk-name">${esc(g.title)}${svg('chevd')}</span><span class="wk-range">${esc(g.range || '')}</span></button>
+      <button type="button" class="wk-arrow" data-act="group-next" data-fk="wk-next" aria-label="Berikutnya"${i === last ? ' disabled' : ''}>${svg('chevr')}</button>
+    </div>
+    <div class="dots" aria-hidden="true">${dots}</div>
+    <div class="wk-sum">
+      <div class="wk-sum-top"><span class="wk-count">${d}/${g.sessions.length} selesai</span>
+        ${isNow ? '<span class="badge">Minggu ini</span>' : `<button type="button" class="wk-now" data-act="group-today" data-fk="wk-now">Ke minggu ini</button>`}</div>
+      <div class="bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+      ${g.key === 'B' ? `<p class="hint">${esc(PHASE_B_NOTE)}</p>` : ''}
+    </div>
+    <ul class="srows">${g.sessions.map((s) => sessionRow(s, cur)).join('')}</ul>
+    ${g.key === 'B' ? `<div class="pad-x">${topicsHTML()}</div>` : ''}</section>`;
+}
+
+// ---- Timeline ----
+function timelineViewHTML() {
   const items = TIMELINE.map((m) => {
     const st = milestoneStatus(m, today);
     const note = st === 'current' ? '<span class="badge">Sekarang</span>' : st === 'past' ? '<span class="sr-only">Sudah lewat</span>' : '';
@@ -274,38 +260,55 @@ function timelineHTML() {
       <span class="tl-d">${formatRange(m.start, m.end, { year: true })}</span>${note}</li>`;
   }).join('');
   const hasVerify = TIMELINE.some((m) => m.verify);
-  return `<details class="grp" data-key="timeline"${isOpen('timeline', false) ? ' open' : ''}>
-    <summary><span class="g-main"><span class="g-title">Timeline CPNS</span><span class="g-sub">${TIMELINE.length} tahap</span></span></summary>
-    <div class="grp-body"><ol class="tl-list">${items}</ol>${hasVerify ? '<p class="foot">* Perlu verifikasi ke pengumuman resmi.</p>' : ''}</div></details>`;
+  return `<section class="panel pad" aria-label="Timeline CPNS"><ol class="tl-list">${items}</ol>${hasVerify ? '<p class="foot">* Perlu verifikasi ke pengumuman resmi.</p>' : ''}</section>`;
 }
 
-function settingsHTML() {
+// ---- Pengaturan: satu panel, bagian dipisah garis ----
+function aturHTML() {
   const days = ui.pendingDays || state.settings.studyDays;
   const chips = [1, 2, 3, 4, 5, 6, 0].map((d) => `<label class="chip"><input type="checkbox" data-day="${d}" data-fk="day:${d}"${days.includes(d) ? ' checked' : ''}><span>${weekdayShort(d)}</span></label>`).join('');
   const need = days.length !== STUDY_DAYS_COUNT;
-  return `<details class="grp" data-key="settings"${isOpen('settings', false) ? ' open' : ''}>
-    <summary><span class="g-main"><span class="g-title">Pengaturan</span><span class="g-sub">Hari belajar, tanggal SKD, cadangan</span></span></summary>
-    <div class="grp-body set">
-      <fieldset class="field"><legend>Hari belajar</legend><div class="chips">${chips}</div>
-        <p class="hint${need ? ' bad' : ''}" role="status">${need ? `Pilih tepat ${STUDY_DAYS_COUNT} hari (${days.length}/${STUDY_DAYS_COUNT}). Jadwal belum berubah.` : `${days.length}/${STUDY_DAYS_COUNT} hari dipilih.`}</p></fieldset>
-      <div class="field"><label for="skd-date">Tanggal SKD-ku (opsional)</label>
-        <div class="row"><input type="date" id="skd-date" data-skd data-fk="skd" value="${state.settings.skdDate || ''}" min="2027-01-01" max="2027-04-30">
-        <button type="button" class="btn-sec" data-act="skd-clear" data-fk="skd-clear">Hapus</button></div></div>
-      <div class="field"><span class="lbl">Cadangan progres</span>
-        <div class="row"><button type="button" class="btn-sec" data-act="export" data-fk="export">Ekspor JSON</button>
-        <button type="button" class="btn-sec" data-act="import" data-fk="import">Impor JSON</button></div>
-        <input type="file" id="import-file" accept="application/json,.json" hidden>
-        <p class="hint" role="status">${esc(ui.msg)}</p></div>
-      <fieldset class="field"><legend>Sinkron antar perangkat (opsional)</legend>
-        <div class="sub"><label for="sync-url">URL proyek Supabase</label><input type="url" id="sync-url" data-fk="sync-url" placeholder="https://xxxx.supabase.co" autocomplete="off" value="${esc(syncCfg ? syncCfg.url : '')}"></div>
-        <div class="sub"><label for="sync-key">Kunci anon / publishable</label><input type="text" id="sync-key" data-fk="sync-key" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(syncCfg ? syncCfg.key : '')}"></div>
-        <div class="sub"><label for="sync-code">Kode sinkron (rahasia, sama di semua perangkat)</label><input type="text" id="sync-code" data-fk="sync-code" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(syncCfg ? syncCfg.code : '')}"></div>
-        <div class="row sub"><button type="button" class="btn-sec" data-act="sync-on" data-fk="sync-on">${syncCfg ? 'Simpan dan sinkronkan' : 'Aktifkan'}</button>
-        <button type="button" class="btn-sec" data-act="sync-code" data-fk="sync-code-btn">Kode baru</button>
-        ${syncCfg ? '<button type="button" class="btn-sec" data-act="sync-off" data-fk="sync-off">Putuskan</button>' : ''}</div>
-        <p class="hint" role="status" data-sync-status>${esc(ui.syncMsg)}</p></fieldset>
-      <div class="field"><button type="button" class="btn-sec danger" data-act="reset" data-fk="reset">Reset semua progres</button></div>
-    </div></details>`;
+  return `<div class="panel sections">
+    <section class="sec"><fieldset class="field"><legend>Hari belajar</legend><div class="chips">${chips}</div>
+      <p class="hint${need ? ' bad' : ''}" role="status">${need ? `Pilih tepat ${STUDY_DAYS_COUNT} hari (${days.length}/${STUDY_DAYS_COUNT}). Jadwal belum berubah.` : `${days.length}/${STUDY_DAYS_COUNT} hari dipilih.`}</p></fieldset></section>
+    <section class="sec"><p class="hint">Progres tersimpan otomatis di browser ini. Jangan hapus data situs atau memakai mode penyamaran, dan buka alamat yang sama di perangkat yang sama.</p>
+      <button type="button" class="btn-sec danger" data-act="reset" data-fk="reset">Reset semua progres</button></section></div>`;
+}
+
+// ---- Pop-up (satu elemen <dialog>: bottom sheet di ponsel, kotak di tengah di layar lebar) ----
+const closeBtn = `<button type="button" class="x" data-act="close-sheet" data-fk="sheet-x" aria-label="Tutup">${svg('x')}</button>`;
+
+function sheetHTML() {
+  if (!ui.sheet) return '';
+  if (ui.sheet.type === 'weeks') {
+    const sel = selectedGroup();
+    const def = currentGroupKey(sched.groups, today);
+    const rows = sched.groups.map((x) => {
+      const d = doneCount(x.sessions, state.checks);
+      return `<li><button type="button" class="wrow${x.key === sel.key ? ' on' : ''}" data-act="pick-group" data-key="${esc(x.key)}" data-fk="pick:${esc(x.key)}"${x.key === sel.key ? ' aria-current="true"' : ''}>
+        <span class="s-main"><span class="wname">${esc(x.title)}${x.key === def ? ' <span class="badge">Sekarang</span>' : ''}</span><span class="s-date">${esc(x.range || (x.key === 'B' ? 'Setelah hasil SKD' : ''))}</span></span>
+        <span class="wcount${d === x.sessions.length ? ' full' : ''}">${d}/${x.sessions.length}</span></button></li>`;
+    }).join('');
+    return `<div class="sheet-in"><div class="sheet-head"><h2 id="sheet-h">Pilih minggu</h2>${closeBtn}</div><ul class="wlist">${rows}</ul></div>`;
+  }
+  const s = sched.all.find((x) => x.id === ui.sheet.id);
+  if (!s) return '';
+  const done = isDone(s, state.checks);
+  return `<div class="sheet-in"><div class="sheet-head"><div class="s-main"><p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p><h2 id="sheet-h">${esc(s.title)}</h2></div>${closeBtn}</div>
+    ${checklistHTML(s)}${scoreHTML(s)}
+    <button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-session" data-id="${esc(s.id)}" data-fk="sheet-toggle">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button></div>`;
+}
+
+function openSheet(spec) {
+  ui.sheet = spec;
+  const d = $('#sheet');
+  d.innerHTML = sheetHTML();
+  if (!d.open) d.showModal();
+}
+
+function closeSheet() {
+  const d = $('#sheet');
+  if (d.open) d.close();
 }
 
 // ---------- Render ----------
@@ -317,13 +320,16 @@ function render() {
   const selStart = a && 'selectionStart' in a && a.type === 'text' ? a.selectionStart : null;
 
   const cur = currentSession();
-  $('#head-body').innerHTML = headHTML();
-  $('#next').innerHTML = nextHTML(cur);
-  $('#side').innerHTML = sideHTML();
-  $('#cta').innerHTML = ctaHTML(cur);
-  $('#schedule').innerHTML = scheduleHTML();
-  $('#timeline').innerHTML = timelineHTML();
-  $('#settings').innerHTML = settingsHTML();
+  const view = VIEWS.find((v) => v.id === ui.view) || VIEWS[0];
+  $('#nav').innerHTML = navHTML();
+  $('#page-title').textContent = view.title;
+  $('#view').innerHTML = view.id === 'jadwal' ? jadwalHTML()
+    : view.id === 'timeline' ? timelineViewHTML()
+    : view.id === 'atur' ? aturHTML()
+    : berandaHTML(cur);
+  $('#cta').innerHTML = view.id === 'beranda' ? ctaHTML(cur) : '';
+  const sheet = $('#sheet');
+  if (ui.sheet && sheet.open) sheet.innerHTML = sheetHTML();
 
   if (fk && region) {
     const el = $(`[data-region="${region}"] [data-fk="${CSS.escape(fk)}"]`);
@@ -349,7 +355,8 @@ function syncScores(sessionId) {
     sum.textContent = line.text;
     sum.dataset.state = line.state;
   });
-  $('#head-body').innerHTML = headHTML();
+  const st = $('#stats');
+  if (st) st.innerHTML = statsInner();
 }
 
 // ---------- Aksi ----------
@@ -455,13 +462,10 @@ async function importBackup(file) {
 }
 
 function resetAll() {
-  if (!confirm(syncCfg
-    ? 'Hapus semua progres, skor, dan topik? Karena sinkron aktif, data di server dan perangkat lain ikut terhapus. Tidak bisa dibatalkan.'
-    : 'Hapus semua progres, skor, dan topik di perangkat ini? Tindakan ini tidak bisa dibatalkan.')) return;
+  if (!confirm('Hapus semua progres, skor, dan topik di browser ini? Tindakan ini tidak bisa dibatalkan.')) return;
   state = defaultState();
   clear();
   storageOk = true;
-  if (syncCfg) persist(); // simpan keadaan kosong dengan cap waktu baru agar tidak "dihidupkan" lagi dari server
   rebuild();
   focusId = null;
   ui.pendingDays = null;
@@ -486,11 +490,20 @@ document.addEventListener('click', (e) => {
     case 'export': downloadBackup(); break;
     case 'import': $('#import-file').click(); break;
     case 'reset': resetAll(); break;
-    case 'sync-on': enableSync(); break;
-    case 'sync-off': disableSync(); break;
-    case 'sync-code': $('#sync-code').value = sync.newCode(); break;
     case 'topic-add': addTopic(); break;
     case 'topic-del': removeTopic(b.dataset.id); break;
+    case 'open-session': openSheet({ type: 'session', id: b.dataset.id }); break;
+    case 'open-weeks': openSheet({ type: 'weeks' }); break;
+    case 'group-prev': moveGroup(-1); break;
+    case 'group-next': moveGroup(1); break;
+    case 'group-today': ui.group = null; render(); break;
+    case 'pick-group': ui.group = b.dataset.key; closeSheet(); break;
+    case 'close-sheet': closeSheet(); break;
+    case 'toggle-session': {
+      const ses = sched.all.find((x) => x.id === b.dataset.id);
+      if (ses) commitChecks(setSessionDone(state.checks, ses, !isDone(ses, state.checks)), ses);
+      break;
+    }
     default: break;
   }
 });
@@ -525,24 +538,53 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'topic-new') { e.preventDefault(); addTopic(); }
 });
 
-// <details> tidak mem-bubble event toggle, jadi pakai capture.
-document.addEventListener('toggle', (e) => {
-  const d = e.target;
-  if (d.tagName === 'DETAILS' && d.dataset.key) ui.open.set(d.dataset.key, d.open);
-}, true);
+// Pindah halaman lewat hash (menu bawah / sidebar, tombol back browser).
+window.addEventListener('hashchange', () => {
+  ui.view = viewFromHash();
+  if (ui.view === 'jadwal') ui.group = null;
+  closeSheet();
+  render();
+  window.scrollTo(0, 0);
+});
+
+// Geser kiri/kanan pada jadwal = minggu berikutnya/sebelumnya; panah kiri/kanan pada tombol minggu juga.
+let swipe = null;
+document.addEventListener('touchstart', (e) => {
+  const t = e.touches.length === 1 && e.target.closest('[data-swipe]');
+  swipe = t ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const c = e.changedTouches[0];
+  const dx = c.clientX - swipe.x, dy = c.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 45) moveGroup(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if (ui.view !== 'jadwal' || ui.sheet || !e.target.closest || !e.target.closest('.wk')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); moveGroup(-1); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); moveGroup(1); }
+});
+
+// Pop-up: klik latar gelap atau tombol Esc menutup; setelah tertutup, tampilan dirender ulang.
+$('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSheet(); });
+$('#sheet').addEventListener('close', () => {
+  ui.sheet = null;
+  $('#sheet').innerHTML = '';
+  render();
+});
 
 // Tab yang dibiarkan terbuka melewati tengah malam WIB.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  syncNow();
   const t = todayWIB();
   if (t !== today) { today = t; render(); }
 });
 
 render();
 document.documentElement.classList.add('ready');
-window.addEventListener('online', () => syncNow());
-syncNow();
+// Minta browser menjaga data agar tidak dibersihkan otomatis saat ruang penyimpanan menipis.
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* tidak apa-apa */ }
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
