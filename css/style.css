@@ -158,6 +158,24 @@ html:not(.ready) main { visibility: hidden; }
 .h-r { margin-left: auto; color: var(--muted); font-family: var(--font-body); font-size: 0.9375rem; font-weight: 600; }
 
 /* ---- Beranda ---- */
+.cat { display: block; width: 148px; height: auto; margin: var(--s2) auto 0; color: var(--accent); opacity: 0.9; cursor: pointer; user-select: none; overflow: visible; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (min-width: 900px) { .cat { width: 180px; margin-top: var(--s4); } }
+/* Gerak diam yang mengalir: napas + goyang kecil + melayang tipis, kedip lembut, kumis bergoyang pelan. Klik: lihat hopCat() di js/cat.js */
+.cat-jump, .cat-bob, .cat-eye, .cat-wh { transform-box: fill-box; }
+.cat-jump { transform-origin: 50% 100%; }
+.cat-bob { transform-origin: 50% 100%; animation: cat-idle 7s ease-in-out infinite; }
+.cat-eye { transform-origin: 50% 50%; animation: cat-blink 6.5s ease-in-out infinite; transition: transform 0.2s ease; }
+.cat-wh { transform-origin: 0% 50%; animation: cat-whisk 5s ease-in-out infinite alternate; }
+.cat.happy .cat-eye { animation: none; transform: scaleY(0.14); }
+@keyframes cat-idle {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  25% { transform: translateY(-1px) rotate(0.5deg) scale(1.008, 1.022); }
+  50% { transform: translateY(-2px) rotate(0deg) scale(1.012, 1.032); }
+  75% { transform: translateY(-1px) rotate(-0.5deg) scale(1.008, 1.022); }
+}
+@keyframes cat-blink { 0%, 90%, 96%, 100% { transform: scaleY(1); } 93% { transform: scaleY(0.08); } 98% { transform: scaleY(0.08); } 99% { transform: scaleY(1); } }
+@keyframes cat-whisk { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .cat-bob, .cat-eye, .cat-wh { animation: none; } }
 .dash { display: grid; gap: var(--gap-group); }
 .dash-main, .dash-side { display: grid; gap: var(--gap-group); align-content: start; min-width: 0; }
 @media (min-width: 900px) {
@@ -459,3 +477,39 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .linkchip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .linkchip > span:not(.sr-only) { color: var(--muted); flex: none; }
 .linkrow > .btn-sec { flex: 0 0 auto; }
+
+/* ---- Gerak halus (semua mati bila pengguna memilih gerak dikurangi) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .btn-main, .btn-sec, .wk-arrow, .wk-title, .nav-a, .chip > span, .srow, .wrow, .x { transition: transform 0.12s ease, background-color 0.15s, box-shadow 0.15s, border-color 0.15s; }
+  .btn-main:active, .btn-sec:active, .wk-arrow:not(:disabled):active, .wk-title:active, .chip:active > span, .x:active { transform: scale(0.96); }
+  .btn-main:hover { box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--accent) 65%, transparent); transform: translateY(-1px); }
+  .card .btn-main:hover { box-shadow: 0 10px 22px -10px rgb(0 0 0 / 0.5); }
+  .srow:active, .wrow:active { background: var(--accent-soft); }
+  .nav-a:active svg { transform: scale(0.88); }
+  .nav-a svg { transition: transform 0.12s ease; }
+
+  /* Halaman masuk: panel naik sedikit sambil memudar, berurutan; bar progres mengisi dari nol */
+  .enter .panel, .enter .card, .enter .stats { animation: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .enter .dash-side > :nth-child(2) { animation-delay: 0.06s; }
+  .enter .dash-side > :nth-child(3) { animation-delay: 0.12s; }
+  .enter .bar > span { animation: bar-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; transform-origin: left; }
+
+  /* Centang memantul */
+  .box.pop { animation: pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  /* Ganti minggu: daftar sesi menggeser singkat sesuai arah */
+  .swap-next { animation: swap-in-r 0.28s ease-out; }
+  .swap-prev { animation: swap-in-l 0.28s ease-out; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes swap-in-r { from { opacity: 0; transform: translateX(16px); } }
+@keyframes swap-in-l { from { opacity: 0; transform: translateX(-16px); } }
+
+/* ---- Kutipan di dasar Beranda ---- */
+.quote { margin: var(--s6) auto 0; padding: 0 var(--s4); max-width: 34ch; text-align: center; }
+.quote blockquote { margin: 0; font-family: var(--font-head); font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem); line-height: 1.35; color: var(--text); }
+.quote p { margin: 0; text-wrap: balance; }
+.quote .ko { color: var(--mag); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; font-weight: 700; white-space: nowrap; }
+.quote figcaption { margin-top: var(--s3); color: var(--muted); font-weight: 600; }

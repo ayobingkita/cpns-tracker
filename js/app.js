@@ -1,5 +1,7 @@
 // UI: render string-template + event delegation. Tanpa framework dan tanpa build step.
 
+import { CAT_HTML, hopCat } from './cat.js';
+import { playCatSound } from './catsound.js';
 import { PASSING, MAX, PHASE_B_NOTE, STUDY_DAYS_COUNT, SYNC } from './config.js';
 import { loadConfig, saveConfig, clearConfig, newCode, pull, push, decide } from './sync.js';
 import { todayWIB, formatDay, formatRange, weekdayShort } from './dates.js';
@@ -240,7 +242,8 @@ function berandaHTML(cur) {
   const warn = storageOk ? '' : '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Progres hilang saat tab ditutup.</p>';
   return `${warn}<div class="dash"><div class="dash-main">
     <section class="card" aria-labelledby="next-h">${nextHTML(cur)}</section></div>
-    <div class="dash-side">${statsHTML()}${progressHTML()}</div></div>`;
+    <div class="dash-side">${statsHTML()}${progressHTML()}${CAT_HTML}</div></div>
+    <figure class="quote"><blockquote><p>“Sayang, kamu pasti bisa. <span lang="ko" class="ko">파이팅!</span>”</p></blockquote><figcaption>— Bing</figcaption></figure>`;
 }
 
 // ---- Jadwal: pilih minggu lewat chip, ketuk baris untuk membuka pop-up ----
@@ -270,11 +273,19 @@ function selectedGroup() {
   return sched.groups.find((x) => x.key === ui.group) || sched.groups.find((x) => x.key === def) || sched.groups[0];
 }
 
+/** Animasi singkat: tandai elemen dengan kelas lalu lepas setelah selesai. Tidak ada di bawah 'gerak dikurangi' (CSS-nya mati). */
+function animate(el, cls, ms = 700) {
+  if (!el) return;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+
 function moveGroup(delta) {
   const i = sched.groups.indexOf(selectedGroup()) + delta;
   if (i < 0 || i >= sched.groups.length) return;
   ui.group = sched.groups[i].key;
   render();
+  animate($('.srows'), delta > 0 ? 'swap-next' : 'swap-prev', 400);
 }
 
 function jadwalHTML() {
@@ -596,11 +607,18 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// Klik kucing di Beranda: melompat.
+document.addEventListener('click', (e) => {
+  const cat = e.target.closest && e.target.closest('svg.cat');
+  if (cat) { hopCat(cat); playCatSound(); }
+});
+
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset.item) {
     const session = sched.all.find((s) => s.items.some((it) => it.id === t.dataset.item));
     commitChecks(setItem(state.checks, t.dataset.item, t.checked), session);
+    if (t.checked) animate(document.querySelector(`[data-item="${t.dataset.item}"] + .box`), 'pop', 500);
   } else if (t.dataset.day) {
     setStudyDay(Number(t.dataset.day));
   } else if ('skd' in t.dataset) {
@@ -632,6 +650,7 @@ window.addEventListener('hashchange', () => {
   if (ui.view === 'jadwal') ui.group = null;
   closeSheet();
   render();
+  animate($('#view'), 'enter');
   window.scrollTo(0, 0);
 });
 
@@ -672,6 +691,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('online', syncNow);
 
 render();
+animate($('#view'), 'enter');
 document.documentElement.classList.add('ready');
 syncNow();
 // Minta browser menjaga data agar tidak dibersihkan otomatis saat ruang penyimpanan menipis.
