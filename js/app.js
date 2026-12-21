@@ -130,8 +130,8 @@ function announce(msg) {
 // ---------- Bagian HTML ----------
 
 const passMark = (p) => (p === null ? '' : p
-  ? '<span aria-hidden="true"> ✓</span><span class="sr-only"> lulus</span>'
-  : '<span aria-hidden="true"> ✗</span><span class="sr-only"> belum lulus</span>');
+  ? ' · lulus'
+  : ' · belum');
 
 function checklistHTML(s) {
   return `<ul class="checks">${s.items.map((it) => `<li><label class="check">
@@ -194,7 +194,7 @@ function nextHTML(s) {
 function ctaHTML(s) {
   if (!s) return '';
   const done = isDone(s, state.checks);
-  return `<button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="cta">${done ? 'Selesai ✓ Ketuk untuk batal' : 'Tandai sesi selesai'}</button>`;
+  return `<button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="cta">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button>`;
 }
 
 const isOpen = (key, def) => (ui.open.has(key) ? ui.open.get(key) : def);
@@ -203,7 +203,7 @@ function sessionHTML(s) {
   const p = progress(s, state.checks);
   const done = isDone(s, state.checks);
   const st = done
-    ? '<span aria-hidden="true">✓</span><span class="sr-only">Selesai</span>'
+    ? '<span>Selesai</span>'
     : p.done ? `<span>${p.done}/${p.total}</span>` : '';
   const key = `s:${s.id}`;
   return `<details class="ses${done ? ' done' : ''}" data-key="${key}"${isOpen(key, false) ? ' open' : ''}>
@@ -237,7 +237,7 @@ function timelineHTML() {
   const items = TIMELINE.map((m) => {
     const st = milestoneStatus(m, today);
     const note = st === 'current' ? '<span class="badge">Sekarang</span>' : st === 'past' ? '<span class="sr-only">Sudah lewat</span>' : '';
-    return `<li class="tl ${st}"${st === 'current' ? ' aria-current="date"' : ''}><span class="tl-t">${esc(m.title)}${m.verify ? ' <span title="Perlu verifikasi">*</span>' : ''}</span>
+    return `<li class="tl ${st}"${st === 'current' ? ' aria-current="date"' : ''}><span class="tl-t">${esc(m.title)}${m.verify ? ' <span aria-hidden="true">*</span><span class="sr-only"> (perlu verifikasi)</span>' : ''}</span>
       <span class="tl-d">${formatRange(m.start, m.end, { year: true })}</span>${note}</li>`;
   }).join('');
   const hasVerify = TIMELINE.some((m) => m.verify);

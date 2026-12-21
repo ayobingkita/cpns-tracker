@@ -7,6 +7,7 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Satu halaman satu kolom (maks 640px). Tanpa router, hero, ikon dekoratif, gradient, atau animasi berlebihan. Light/dark otomatis.
 - Di luar cakupan (jangan dibuat): login, backend, notifikasi, gamifikasi, bank soal, timer try out, banyak tema, blog.
 - Gaya visual mengikuti brief (tenang, fungsional), bukan arahan "distinctive" dari skill frontend-design.
+- Skill Impeccable (pbakaus/impeccable v4.13.16, Apache 2.0) terpasang lokal di `.claude/skills/impeccable/` (di-gitignore): hanya teks instruksi, TANPA `scripts/`, agent, dan hook (hook-nya mengeksekusi kode unduhan otomatis; jangan dipasang tanpa persetujuan). Brief proyek ini menang atas arahan "bold" skill tersebut. Hasil audit: 18/20; semua temuan sudah diperbaiki (kontras placeholder, `scroll-padding-bottom` untuk bilah sticky, teks SR untuk `*`, tanpa glif ikon).
 
 ## Arsitektur
 - `js/schedule.js`: fungsi murni (tanpa DOM/localStorage); semua tanggal sesi dihitung dari `START_DATE` + hari belajar. Dites di `tests/`.
