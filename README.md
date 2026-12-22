@@ -39,6 +39,17 @@ Progres selalu disimpan di `localStorage` kunci `cpns-tracker:v1` di browser yan
 
 **Memakai proyek Supabase sendiri.** Jalankan `supabase/schema.sql` di SQL Editor, lalu isi URL dan kunci publishable di `SYNC` pada `js/config.js`. Jangan pernah memakai kunci `service_role` atau `secret`. Untuk uji lokal, jalankan `node tools/mock-supabase.mjs` dan arahkan URL ke `http://localhost:54321`.
 
+## Catatan dan lampiran
+
+Item checklist yang perlu mencatat punya tombol **Catat**. Semua catatan terkumpul di menu **Catatan**, bisa dicari, dan bisa dibuat bebas lewat **Catatan baru**. Catatan tersimpan otomatis di browser (IndexedDB) dan bisa dipakai offline.
+
+- File: maksimal 10 MB per file, 100 MB per pengguna, 20 file per catatan. Foto besar diperkecil ke sisi terpanjang 2000px.
+- Hanya gambar dan PDF yang dibuka di browser. Jenis lain selalu diunduh.
+- Dengan sinkron aktif, catatan dan file ikut berpindah. Bila satu catatan diubah di dua perangkat, keduanya disimpan (yang kedua berlabel "salinan").
+- "Reset semua progres" tidak menghapus catatan.
+
+**Sekali saja untuk pemilik proyek Supabase:** setelah `supabase/schema.sql`, jalankan juga `supabase/notes.sql` di SQL Editor. Sebelum itu catatan tetap tersimpan di perangkat, hanya tidak tersinkron.
+
 ## Deploy (GitHub Pages)
 
 Semua path relatif, jadi jalan di subpath `/<nama-repo>/`.

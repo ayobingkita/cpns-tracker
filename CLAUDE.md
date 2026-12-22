@@ -21,6 +21,8 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Progres disimpan per id item (`A02.1`, `T.<idTopik>`), bukan indeks. Id sesi/item tidak boleh diganti setelah dipakai.
 
 ## Keputusan perilaku
+- Catatan (22 Des 2026, permintaan pemilik): halaman `#catatan` (menu jadi lima), editor di `<dialog id="sheet">` kelas `sheet-note`, tombol Catat hanya di item yang lolos `needsNote()` (`data/curriculum.js`). Catatan dan lampiran disimpan di IndexedDB `cpns-notes`, TERPISAH dari dokumen progres. Modul: `notes.js` (murni), `notedb.js`, `notesync.js`, `noteui.js` (dimuat dinamis). Sinkron per catatan dengan `rev` server; konflik menjadi salinan, tidak pernah menimpa; file dipotong 512 KB (`supabase/notes.sql`). `render()` tidak boleh merender ulang pop-up catatan. Hanya gambar raster dan PDF dibuka langsung (`openMode`); jenis lain wajib diunduh sebagai octet-stream agar file HTML/SVG tidak bisa membaca kode sinkron.
+- Panel browser Claude kadang tidak menggambar frame: event `close` dialog dan `requestAnimationFrame` tertunda, dan screenshot bisa menangkap animasi setengah jalan. Bukan bug aplikasi.
 - Aksesibilitas: pindah halaman memindahkan fokus ke `#page-title` dan mengganti `document.title`; tautan "Lewati ke isi" tidak boleh mengubah hash; menutup pop-up mengembalikan fokus ke pembukanya (`openerFk`). Skor di luar batas tidak disimpan dan menampilkan "Isi 0–maks". Tautan `#sync=` juga diproses saat `hashchange`.
 - `tests/assets.test.mjs` menjaga agar semua modul app ada di precache `sw.js`.
 - Sesi berikutnya = sesi tampak paling awal yang belum selesai; tidak ada geser otomatis. Kartu tetap menampilkan sesi yang baru ditandai (tombol jadi "batal") sampai "Lanjut" atau muat ulang.

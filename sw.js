@@ -1,9 +1,9 @@
 // Service worker cache-first. Naikkan CACHE setiap kali aset berubah agar pengguna mendapat versi baru.
-const CACHE = 'cpns-v28';
+const CACHE = 'cpns-v29';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
   'fonts/CalSans.woff2', 'fonts/DMSans.woff2',
-  'js/app.js', 'js/cat.js', 'js/catsound.js', 'js/config.js', 'js/dates.js', 'js/schedule.js', 'js/store.js', 'js/sync.js',
+  'js/app.js', 'js/cat.js', 'js/catsound.js', 'js/config.js', 'js/dates.js', 'js/notedb.js', 'js/notes.js', 'js/notesync.js', 'js/noteui.js', 'js/schedule.js', 'js/store.js', 'js/sync.js',
   'data/curriculum.js', 'data/timeline.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

@@ -46,7 +46,7 @@ export function newCode(cryptoImpl = globalThis.crypto) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function rpc(cfg, fn, body, fetchImpl) {
+export async function rpc(cfg, fn, body, fetchImpl) {
   const headers = { apikey: cfg.key, 'Content-Type': 'application/json' };
   if (cfg.key.startsWith('eyJ')) headers.Authorization = `Bearer ${cfg.key}`; // kunci JWT lama; kunci sb_publishable_ tanpa Bearer
   const res = await fetchImpl(`${cfg.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body) });

@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 500" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 620" role="img" aria-labelledby="t d">
 <title id="t">Arsitektur CPNS Tracker</title>
-<desc id="d">Kurikulum dan konfigurasi dihitung menjadi jadwal lalu dirender app.js. Progres selalu disimpan di localStorage. Jika perangkat punya kode sinkron, sync.js membandingkan updatedAt dengan server: yang terbaru menang. Tabel Supabase hanya bisa diakses lewat dua fungsi RPC.</desc>
+<desc id="d">Kurikulum dan konfigurasi dihitung menjadi jadwal lalu dirender app.js. Progres selalu disimpan di localStorage. Jika perangkat punya kode sinkron, sync.js membandingkan updatedAt dengan server: yang terbaru menang. Catatan dan lampiran disimpan terpisah di IndexedDB dan disinkronkan per catatan. Tabel Supabase hanya bisa diakses lewat fungsi RPC.</desc>
 <style>text{font-family:"DM Sans","Segoe UI",Arial,sans-serif;fill:#1f1535}.t{font-size:15px;font-weight:600;text-anchor:middle}.s{font-size:13px;fill:#5a4f75;text-anchor:middle}.l{font-size:13px;fill:#5a4f75}.g{font-size:14px;font-weight:600;fill:#5a4f75}</style>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5a4f75"/></marker></defs>
-<rect width="920" height="500" fill="#f8f5ff"/>
+<rect width="920" height="620" fill="#f8f5ff"/>
 <rect x="16" y="16" width="888" height="316" rx="14" fill="none" stroke="#7a6f96" stroke-dasharray="5 5"/><text x="32" y="42" class="g">Browser (HP atau laptop), tetap jalan saat offline</text>
 <rect x="16" y="384" width="888" height="100" rx="14" fill="none" stroke="#be1a8a" stroke-dasharray="5 5"/><text x="32" y="410" class="g">Supabase (opsional)</text>
 <rect x="40" y="64" width="220" height="76" rx="10" fill="#ffffff" stroke="#7a6f96" stroke-width="1.5"/><text x="150" y="91" class="t">data/ + js/config.js</text><text x="150" y="112" class="s">sesi, timeline, tanggal mulai</text>
@@ -19,4 +19,9 @@
 <path d="M690 140V180H460V224" fill="none" stroke="#5a4f75" stroke-width="1.5" marker-end="url(#a)"/><text x="575" y="172" class="l" text-anchor="middle">bila ada kode sinkron</text>
 <path d="M460 302V398" fill="none" stroke="#5a4f75" stroke-width="1.5" marker-end="url(#a)"/><text x="470" y="358" class="l" text-anchor="start">kirim atau ambil</text>
 <path d="M570 435H658" fill="none" stroke="#5a4f75" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="16" y="508" width="888" height="96" rx="14" fill="none" stroke="#7a6f96" stroke-dasharray="5 5"/><text x="32" y="530" class="g">Catatan dan lampiran (terpisah dari progres)</text>
+<g><rect x="40" y="540" width="260" height="52" rx="10" fill="#ede6ff" stroke="#6d28d9" stroke-width="1.5"/><text x="170" y="562" class="t">js/noteui.js, js/notedb.js</text><text x="170" y="582" class="s">editor, IndexedDB di perangkat</text>
+<rect x="350" y="540" width="220" height="52" rx="10" fill="#fde8f5" stroke="#be1a8a" stroke-width="1.5"/><text x="460" y="562" class="t">js/notesync.js</text><text x="460" y="582" class="s">konflik menjadi salinan</text>
+<rect x="660" y="540" width="220" height="52" rx="10" fill="#fde8f5" stroke="#be1a8a" stroke-width="1.5"/><text x="770" y="562" class="t">Supabase: notes.sql</text><text x="770" y="582" class="s">lewat RPC, file per 512 KB</text>
+<path d="M300 566H348" fill="none" stroke="#5a4f75" stroke-width="1.5" marker-end="url(#a)"/><path d="M570 566H658" fill="none" stroke="#5a4f75" stroke-width="1.5" marker-end="url(#a)"/></g>
 </svg>

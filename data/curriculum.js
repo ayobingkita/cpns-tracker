@@ -8,6 +8,10 @@
 
 const REVIEW = 'Review jawaban yang salah';
 const NOTE = 'Catat jebakan atau rumus';
+const REVIEW_SUBTES = 'Review per subtes';
+
+/** Item yang punya tombol catatan. */
+export const needsNote = (text) => /catat/i.test(text) || text === REVIEW || text === REVIEW_SUBTES;
 
 function study(id, title, topic, soal, menit) {
   return {
@@ -27,7 +31,7 @@ function tryout(id, title, extra) {
     items: [
       'Kerjakan 110 soal dalam 100 menit',
       'Input skor TWK, TIU, dan TKP',
-      'Review per subtes',
+      REVIEW_SUBTES,
       extra || 'Catat 3 kesalahan utama',
     ],
   };

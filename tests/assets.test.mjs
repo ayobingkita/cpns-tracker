@@ -10,7 +10,7 @@ const assets = [...read('sw.js').match(/const ASSETS = \[([\s\S]*?)\];/)[1].matc
 function modules(entry, seen = new Set()) {
   if (seen.has(entry)) return seen;
   seen.add(entry);
-  for (const m of read(entry).matchAll(/from '(\.[^']+)'/g)) modules(posix.join(posix.dirname(entry), m[1]), seen);
+  for (const m of read(entry).matchAll(/(?:from |import\()'(\.[^']+)'/g)) modules(posix.join(posix.dirname(entry), m[1]), seen);
   return seen;
 }
 

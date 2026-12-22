@@ -11,6 +11,7 @@ import {
 } from './schedule.js';
 import { load, save, clear, defaultState, exportJSON, parseImport, validStudyDays, normalize } from './store.js';
 import { TIMELINE } from '../data/timeline.js';
+import { needsNote } from '../data/curriculum.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,6 +19,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // Ikon fungsional (SVG inline, garis 2px). Hanya penanda bagian penting; bukan dekorasi.
 const ICONS = {
   home: '<path d="M3 11 12 3l9 8v10H3z"/><path d="M9 21v-6h6v6"/>',
+  note: '<path d="M14 3H5v18h14V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/>',
+  clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
   chevl: '<path d="m15 6-6 6 6 6"/>',
   chevr: '<path d="m9 6 6 6-6 6"/>',
   chevd: '<path d="m6 9 6 6 6-6"/>',
@@ -39,11 +42,13 @@ const ico = (name, tone = 'p') => `<span class="ico-chip tone-${tone}" aria-hidd
 let { state, ok: storageOk } = load();
 let today = todayWIB();
 let sched = makeSchedule();
+let notes = null; // modul catatan, dimuat setelah tampilan pertama
 let focusId = null; // sesi yang sedang tampil di kartu (tetap sampai "Lanjut" atau muat ulang)
-// Halaman (tampilan) dipilih lewat hash URL: #beranda, #jadwal, #timeline, #atur.
+// Halaman (tampilan) dipilih lewat hash URL: #beranda, #jadwal, #catatan, #timeline, #atur.
 const VIEWS = [
   { id: 'beranda', label: 'Beranda', icon: 'home', title: 'Beranda' },
   { id: 'jadwal', label: 'Jadwal', icon: 'days', title: 'Jadwal belajar' },
+  { id: 'catatan', label: 'Catatan', icon: 'note', title: 'Catatan' },
   { id: 'timeline', label: 'Timeline', icon: 'flag', title: 'Timeline seleksi' },
   { id: 'atur', label: 'Pengaturan', icon: 'sliders', title: 'Pengaturan' },
 ];
@@ -102,6 +107,8 @@ async function syncNow() {
     const r = await pull(c);
     const act = decide(state.updatedAt, r && r.updatedAt);
     if (act === 'adopt') adoptRemote(r);
+    // Kode baru tanpa baris di server: buat dengan cap waktu lama agar catatan bisa dikirim.
+    else if (act === 'none' && !r) await push(c, { ...state, updatedAt: '1970-01-01T00:00:01.000Z' });
     else if (act === 'push') {
       const w = await push(c, state);
       if (w && decide(state.updatedAt, w.updatedAt) === 'adopt') adoptRemote(w);
@@ -113,6 +120,7 @@ async function syncNow() {
   } finally {
     sy.busy = false;
     if (ui.view === 'atur') render();
+    if (sy.status === 'ok' && notes) notes.sync();
     if (sy.again) { sy.again = false; syncNow(); }
   }
 }
@@ -145,10 +153,26 @@ const passMark = (p) => (p === null ? '' : p
   ? ' · lulus'
   : ' · belum');
 
+function noteButton(it) {
+  if (!needsNote(it.text)) return '';
+  const has = !!notes && notes.has(it.id);
+  return `<button type="button" class="note-btn${has ? ' has' : ''}" data-act="note-open" data-id="${esc(it.id)}" data-fk="note:${esc(it.id)}" aria-label="${has ? 'Lihat' : 'Buat'} catatan: ${esc(it.text)}">${svg('note')}<span>${has ? 'Lihat' : 'Catat'}</span></button>`;
+}
+
 function checklistHTML(s) {
   return `<ul class="checks">${s.items.map((it) => `<li><label class="check">
     <input type="checkbox" data-item="${esc(it.id)}" data-fk="item:${esc(it.id)}"${state.checks[it.id] ? ' checked' : ''}>
-    <span class="box" aria-hidden="true"></span><span class="txt">${esc(it.text)}</span></label></li>`).join('')}</ul>`;
+    <span class="box" aria-hidden="true"></span><span class="txt">${esc(it.text)}</span></label>${noteButton(it)}</li>`).join('')}</ul>`;
+}
+
+function openNoteFromItem(itemId) {
+  const s = sched.all.find((x) => x.items.some((it) => it.id === itemId));
+  if (!s || !notes) return;
+  openSheet({
+    type: 'note', id: itemId, itemId, sessionId: s.id,
+    context: `${phaseLabel(s)} · ${s.title}`, title: s.items.find((it) => it.id === itemId).text,
+    back: ui.sheet && ui.sheet.type === 'session' ? ui.sheet : null,
+  });
 }
 
 function scoreLine(sc) {
@@ -346,11 +370,12 @@ function syncHTML() {
       <button type="button" class="btn-sec" data-act="sync-on" data-fk="sync-on">Aktifkan sinkron</button></section>
       <section class="sec"><h2 class="lbl">Untuk orang lain</h2><p class="hint">Buat tautan pribadi untuk teman, supaya progresnya tersimpan terpisah dan sinkron di perangkatnya.</p>${friend}${friendBtn}</section>`;
   }
+  const private_ = '<p class="hint">Catatan dan file ikut sinkron. Pemegang tautan bisa membacanya, dan pemilik server juga karena tidak dienkripsi.</p>';
   const st = sy.status === 'error' ? 'Belum tersambung. Progres aman di perangkat ini dan akan dicoba lagi.'
     : sy.at ? `Tersinkron pukul ${time(sy.at)}.` : 'Menyinkronkan…';
   return `<section class="sec"><h2 class="lbl">Sinkron antar perangkat: aktif</h2>
       <p class="hint${sy.status === 'error' ? ' bad' : ''}" role="status">${st}</p>
-      <p class="hint">Buka tautan ini di perangkat lain milikmu (rahasia, jangan dibagikan):</p>${field('own-link', inviteLink(sy.code))}
+      <p class="hint">Buka tautan ini di perangkat lain milikmu (rahasia, jangan dibagikan):</p>${field('own-link', inviteLink(sy.code))}${private_}
       <button type="button" class="btn-sec" data-act="sync-now" data-fk="sync-now">Sinkronkan sekarang</button>
       <button type="button" class="btn-sec" data-act="sync-off" data-fk="sync-off">Matikan sinkron di perangkat ini</button></section>
     <section class="sec"><h2 class="lbl">Untuk orang lain</h2><p class="hint">Buat tautan pribadi untuk teman, supaya progresnya tersimpan terpisah.</p>${friend}${friendBtn}</section>`;
@@ -373,6 +398,7 @@ const closeBtn = `<button type="button" class="x" data-act="close-sheet" data-fk
 
 function sheetHTML() {
   if (!ui.sheet) return '';
+  if (ui.sheet.type === 'note') return notes.sheetHTML(ui.sheet);
   if (ui.sheet.type === 'weeks') {
     const sel = selectedGroup();
     const def = currentGroupKey(sched.groups, today);
@@ -395,11 +421,23 @@ function sheetHTML() {
 let openerFk = null; // elemen pembuka pop-up; bisa sudah dirender ulang saat pop-up ditutup
 
 function openSheet(spec) {
-  ui.sheet = spec;
-  openerFk = (document.activeElement && document.activeElement.dataset.fk) || null;
   const d = $('#sheet');
+  if (!d.open) openerFk = (document.activeElement && document.activeElement.dataset.fk) || null;
+  ui.sheet = spec;
+  d.classList.toggle('sheet-note', spec.type === 'note');
   d.innerHTML = sheetHTML();
   if (!d.open) d.showModal();
+  if (spec.type === 'note') notes.mounted();
+}
+
+/** Tutup pop-up; editor catatan yang dibuka dari sesi kembali ke sesi itu. */
+function leaveSheet() {
+  const spec = ui.sheet;
+  if (!spec || spec.type !== 'note' || !spec.back) { closeSheet(); return; }
+  notes.close();
+  openSheet(spec.back);
+  const btn = $(`#sheet [data-fk="${CSS.escape(`note:${spec.id}`)}"]`);
+  if (btn) btn.focus();
 }
 
 function closeSheet() {
@@ -413,7 +451,7 @@ function render() {
   const a = document.activeElement;
   const fk = a && a.dataset && a.dataset.fk;
   const region = fk && a.closest('[data-region]') ? a.closest('[data-region]').dataset.region : null;
-  const selStart = a && 'selectionStart' in a && a.type === 'text' ? a.selectionStart : null;
+  const selStart = a && 'selectionStart' in a && (a.type === 'text' || a.type === 'search') ? a.selectionStart : null;
 
   const cur = currentSession();
   const view = VIEWS.find((v) => v.id === ui.view) || VIEWS[0];
@@ -423,10 +461,12 @@ function render() {
   $('#view').innerHTML = view.id === 'jadwal' ? jadwalHTML()
     : view.id === 'timeline' ? timelineViewHTML()
     : view.id === 'atur' ? aturHTML()
+    : view.id === 'catatan' ? (notes ? notes.pageHTML() : '<section class="panel pad"><p class="meta">Memuat catatan…</p></section>')
     : berandaHTML(cur);
   $('#cta').innerHTML = view.id === 'beranda' ? ctaHTML(cur) : '';
   const sheet = $('#sheet');
-  if (ui.sheet && sheet.open) sheet.innerHTML = sheetHTML();
+  // Editor catatan tidak dirender ulang: ketikan dan kursor tidak boleh hilang.
+  if (ui.sheet && ui.sheet.type !== 'note' && sheet.open) sheet.innerHTML = sheetHTML();
 
   if (fk && region) {
     const el = $(`[data-region="${region}"] [data-fk="${CSS.escape(fk)}"]`);
@@ -565,7 +605,7 @@ async function importBackup(file) {
 }
 
 function resetAll() {
-  if (!confirm('Hapus semua progres, skor, dan topik di browser ini? Tindakan ini tidak bisa dibatalkan.')) return;
+  if (!confirm('Hapus semua progres, skor, dan topik di browser ini? Catatan tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan.')) return;
   state = defaultState();
   if (sy.code) persist(); // beri cap waktu baru agar reset ikut tersinkron
   else { clear(); storageOk = true; }
@@ -605,7 +645,7 @@ document.addEventListener('click', (e) => {
     case 'import': $('#import-file').click(); break;
     case 'reset': resetAll(); break;
     case 'sync-on': sy.code = newCode(); saveConfig({ url: SYNC.url, key: SYNC.key, code: sy.code }); sy.status = 'idle'; state.updatedAt = state.updatedAt || new Date().toISOString(); render(); syncNow(); break;
-    case 'sync-off': if (confirm('Matikan sinkron di perangkat ini? Progres di sini tetap ada, tapi tidak lagi ikut sinkron.')) { sy.code = null; sy.at = null; clearConfig(); render(); } break;
+    case 'sync-off': if (confirm('Matikan sinkron di perangkat ini? Progres di sini tetap ada, tapi tidak lagi ikut sinkron.')) { sy.code = null; sy.at = null; clearConfig(); if (notes) notes.setSpace(); render(); } break;
     case 'sync-now': sy.status = 'idle'; sy.at = null; render(); syncNow(); break;
     case 'sync-friend': ui.friendLink = inviteLink(newCode()); render(); break;
     case 'sync-copy':
@@ -620,13 +660,16 @@ document.addEventListener('click', (e) => {
     case 'group-next': moveGroup(1); break;
     case 'group-today': ui.group = null; render(); break;
     case 'pick-group': ui.group = b.dataset.key; closeSheet(); break;
-    case 'close-sheet': closeSheet(); break;
+    case 'close-sheet': leaveSheet(); break;
+    case 'note-open': openNoteFromItem(b.dataset.id); break;
     case 'toggle-session': {
       const ses = sched.all.find((x) => x.id === b.dataset.id);
       if (ses) commitChecks(setSessionDone(state.checks, ses, !isDone(ses, state.checks)), ses);
       break;
     }
-    default: break;
+    default:
+      if (b.dataset.act.startsWith('note-') && notes) notes.click(b);
+      break;
   }
 });
 
@@ -699,8 +742,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Pop-up: klik latar gelap atau tombol Esc menutup; setelah tertutup, tampilan dirender ulang.
-$('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeSheet(); });
+// Klik latar hanya menutup bila penekanan juga dimulai di latar (menyeleksi teks tidak menutup).
+let pressedBackdrop = false;
+$('#sheet').addEventListener('pointerdown', (e) => { pressedBackdrop = e.target === e.currentTarget; });
+$('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget && pressedBackdrop) leaveSheet(); });
+$('#sheet').addEventListener('cancel', (e) => { e.preventDefault(); leaveSheet(); });
 $('#sheet').addEventListener('close', () => {
+  if ($('#sheet').open) return;
+  if (notes) notes.close();
   ui.sheet = null;
   $('#sheet').innerHTML = '';
   render();
@@ -722,6 +771,12 @@ render();
 animate($('#view'), 'enter');
 document.documentElement.classList.add('ready');
 syncNow();
+import('./noteui.js')
+  .then((m) => m.createNotes({
+    $, esc, svg, announce, openSheet, leaveSheet, closeBtn, cfg: syncCfg, rerender: () => render(),
+  }))
+  .then((n) => { notes = n; render(); notes.sync(); })
+  .catch(() => announce('Catatan gagal dimuat.'));
 // Minta browser menjaga data agar tidak dibersihkan otomatis saat ruang penyimpanan menipis.
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* tidak apa-apa */ }
 
