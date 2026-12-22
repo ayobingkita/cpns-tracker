@@ -13,6 +13,12 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Skill unslop (heydamir/unslop, CC BY 4.0, commit 7b01aa9) terpasang lokal di `.claude/skills/unslop/` (di-gitignore): hanya SKILL.md + references teks, TANPA `scripts/`, agent, atau gambar. Polish 22 Des 2026 (mode ringan, brief proyek menang): gradient kartu sesi diratakan, label huruf kapital berjarak dan bobot 700 dihapus, bayangan berwarna jadi netral, pantulan pegas centang diganti ease-out, satu kurva `--ease`. Palet ungu/magenta, kucing, kutipan, dan logo polos tetap (keputusan pemilik).
 - Skill tambahan (22 Des 2026) di `.claude/skills/` (di-gitignore), semuanya hanya teks tanpa hook/skrip: `ui-ux-pro-max` (nextlevelbuilder, 1752d28), `design-taste-frontend` + `taste-copywriting` (Leonxlnx/taste-skill, bada7b7; hook Stop dibuang), `systematic-debugging` + `test-driven-development` + `verification-before-completion` (obra/superpowers, 522986d; `using-superpowers`, brainstorming, dan alur subagen sengaja tidak dipasang), `archify` (tt-a1i, 2c86e1c; diagram ditulis tangan di `docs/arsitektur.svg`). Brief proyek ini menang atas semuanya.
 
+- Desain ulang (22 Des 2026, permintaan pemilik): skill `impeccable`, `ui-ux-pro-max`, dan `unslop` jadi acuan tampilan, dan menang atas catatan gaya lama di berkas ini bila bertentangan. Palet ungu/magenta, Cal Sans + DM Sans, kucing, kutipan, dan logo polos tetap.
+  - Satu lapis: tidak ada kartu di dalam kartu, tanpa bayangan panel, tanpa ikon di judul/ringkasan, tanpa label merek di atas judul. `--pad` dan `--page-pad` 16px (ponsel).
+  - Beranda: judul = tanggal hari ini; urutan ringkasan, kartu sesi, progres (desktop: kartu sesi di kiri). Tombol tandai selesai ada di dalam kartu; tidak ada lagi bilah tombol yang menempel di ponsel.
+  - Sesi belum selesai yang tanggalnya lewat ditandai "Terlewat"; timeline tanpa tahap berjalan menandai tahap terdekat dengan sisa hari.
+  - Jadwal tanpa titik posisi minggu. Keterangan di "Keputusan perilaku" tentang tombol menempel dan titik posisi sudah tidak berlaku.
+
 ## Arsitektur
 - `js/schedule.js`: fungsi murni (tanpa DOM/localStorage); semua tanggal sesi dihitung dari `START_DATE` + hari belajar. Dites di `tests/`.
 - `js/dates.js`: tanggal sebagai string `YYYY-MM-DD`, aritmetika UTC-siang; "hari ini" lewat `todayWIB()` (Intl, Asia/Jakarta). Jangan pakai `toISOString()` untuk "hari ini".

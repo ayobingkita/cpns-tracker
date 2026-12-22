@@ -236,7 +236,7 @@ export async function createNotes(host) {
   function listHTML() {
     const all = searchNotes(store.list(space()), '');
     const rows = searchNotes(store.list(space()), query);
-    if (!all.length) return '<p class="meta pad">Belum ada catatan. Buat dari tombol "Catat" di checklist, atau tekan "Catatan baru".</p>';
+    if (!all.length) return '<p class="meta pad empty">Belum ada catatan. Tekan "Catat" di samping item checklist, atau mulai catatan bebas di atas.</p>';
     if (!rows.length) return '<p class="meta pad">Tidak ada catatan yang cocok.</p>';
     return `<ul class="nlist">${rows.map((n) => {
       const first = n.text.trim().split('\n')[0];
@@ -251,9 +251,10 @@ export async function createNotes(host) {
   function pageHTML() {
     const warn = !store.persistent ? '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Catatan hilang saat tab ditutup.</p>'
       : syncFailed && host.cfg() ? '<p class="warn" role="status">Catatan belum tersinkron. Tetap tersimpan di perangkat ini dan akan dicoba lagi.</p>' : '';
+    const any = searchNotes(store.list(space()), '').length > 0;
+    const search = any ? `<input type="search" id="note-search" placeholder="Cari catatan atau file" aria-label="Cari catatan" data-fk="note-search" value="${esc(query)}">` : '';
     return `${warn}<section class="panel flush" aria-label="Daftar catatan">
-      <div class="ntools"><input type="search" id="note-search" placeholder="Cari catatan atau file" aria-label="Cari catatan" data-fk="note-search" value="${esc(query)}">
-      <button type="button" class="btn-sec" data-act="note-new" data-fk="note-new">Catatan baru</button></div>
+      <div class="ntools">${search}<button type="button" class="btn-sec primary" data-act="note-new" data-fk="note-new">Catatan baru</button></div>
       <div id="note-list">${listHTML()}</div></section>`;
   }
 

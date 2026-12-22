@@ -4,7 +4,7 @@ import { CAT_HTML, hopCat } from './cat.js';
 import { playCatSound } from './catsound.js';
 import { PASSING, MAX, PHASE_B_NOTE, STUDY_DAYS_COUNT, SYNC } from './config.js';
 import { loadConfig, saveConfig, clearConfig, newCode, pull, push, decide, inviteCode } from './sync.js';
-import { todayWIB, formatDay, formatRange, weekdayShort } from './dates.js';
+import { todayWIB, formatDay, formatRange, weekdayShort, diffDays } from './dates.js';
 import {
   buildSchedule, nextSession, isDone, progress, doneCount, setSessionDone, setItem, phaseLabel,
   currentGroupKey, scoreResult, scoreError, latestTryout, countdown, milestoneStatus,
@@ -35,9 +35,7 @@ const ICONS = {
   flag: '<path d="M4 22V4M4 4h13l-2.5 4L17 12H4"/>',
   sliders: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
 };
-/** tone: p = ungu (belajar), m = magenta (ujian/tenggat). */
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-const ico = (name, tone = 'p') => `<span class="ico-chip tone-${tone}" aria-hidden="true">${svg(name)}</span>`;
 
 let { state, ok: storageOk } = load();
 let today = todayWIB();
@@ -149,6 +147,7 @@ function announce(msg) {
 
 // ---------- Bagian HTML ----------
 
+const DONE_UNDO = 'Batalkan tanda selesai';
 const passMark = (p) => (p === null ? '' : p
   ? ' · lulus'
   : ' · belum');
@@ -156,7 +155,7 @@ const passMark = (p) => (p === null ? '' : p
 function noteButton(it) {
   if (!needsNote(it.text)) return '';
   const has = !!notes && notes.has(it.id);
-  return `<button type="button" class="note-btn${has ? ' has' : ''}" data-act="note-open" data-id="${esc(it.id)}" data-fk="note:${esc(it.id)}" aria-label="${has ? 'Lihat' : 'Buat'} catatan: ${esc(it.text)}">${svg('note')}<span>${has ? 'Lihat' : 'Catat'}</span></button>`;
+  return `<button type="button" class="note-btn${has ? ' has' : ''}" data-act="note-open" data-id="${esc(it.id)}" data-fk="note:${esc(it.id)}" aria-label="${has ? 'Lihat' : 'Buat'} catatan: ${esc(it.text)}">${has ? 'Lihat' : 'Catat'}</button>`;
 }
 
 function checklistHTML(s) {
@@ -213,9 +212,9 @@ function statsInner() {
   const last = latestTryout(sched.all, state.scores);
   const toVal = last
     ? `${last.total}<small class="${last.allPass ? 'ok' : 'bad'}">${last.allPass ? 'lulus' : 'belum lulus'}</small>`
-    : '–';
-  const stat = (icon, tone, label, value) => `<div><dt>${ico(icon, tone)}<span>${label}</span></dt><dd>${value}</dd></div>`;
-  return `${stat('cal', 'm', cdLbl, esc(cdVal))}${stat('check', 'p', 'sesi selesai', `${done}/${total}`)}${stat('trophy', 'm', 'try out terakhir', toVal)}`;
+    : '<span class="none">Belum ada</span>';
+  const stat = (label, value, cls = '') => `<div${cls}><dt>${label}</dt><dd>${value}</dd></div>`;
+  return `${stat(cdLbl, esc(cdVal), ' class="exam"')}${stat('sesi selesai', `${done}/${total}`)}${stat('try out terakhir', toVal)}`;
 }
 
 /** Tiga ringkasan dalam satu panel, dipisah garis. */
@@ -223,25 +222,17 @@ const statsHTML = () => `<dl id="stats" class="panel stats" aria-label="Ringkasa
 
 function nextHTML(s) {
   if (!s) {
-    return '<h2 id="next-h">Semua sesi selesai</h2><p class="meta">Tidak ada sesi tersisa.</p>';
+    return '<div class="card-head"><h2 id="next-h" class="s-title">Semua sesi selesai</h2><p class="meta">Tidak ada sesi tersisa.</p></div>';
   }
   const done = isDone(s, state.checks);
   const after = done ? nextSession(sched.sessions, state.checks, s.id) : null;
-  return `<h2 id="next-h" class="h-ico">${ico('book')}<span>${done ? 'Sesi selesai' : 'Sesi berikutnya'}</span></h2>
-    <p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p>
-    <h3 class="s-title">${esc(s.title)}</h3>
-    <div class="card-body">${checklistHTML(s)}${scoreHTML(s)}</div>
-    ${after ? `<button type="button" class="btn-sec" data-act="next" data-fk="next">Lanjut: ${esc(after.title)}</button>` : ''}
-    ${ctaButton(s, 'cta-card', ' card-cta')}`;
-}
-
-function ctaButton(s, fk, extra = '') {
-  const done = isDone(s, state.checks);
-  return `<button type="button" class="btn-main${extra}${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="${fk}">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button>`;
-}
-
-function ctaHTML(s) {
-  return s ? ctaButton(s, 'cta') : '';
+  const gap = diffDays(today, s.date);
+  const when = done ? 'Selesai' : gap < 0 ? 'Terlewat' : gap === 0 ? 'Hari ini' : 'Berikutnya';
+  return `<div class="card-head"><p class="meta"><strong>${when}</strong> · ${formatDay(s.date)} · ${phaseLabel(s)}</p>
+      <h2 id="next-h" class="s-title">${esc(s.title)}</h2></div>
+    <div class="card-body">${checklistHTML(s)}${scoreHTML(s)}
+    <button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-current" data-fk="cta">${done ? DONE_UNDO : 'Tandai sesi selesai'}</button>
+    ${after ? `<button type="button" class="btn-sec wide" data-act="next" data-fk="next">Lanjut: ${esc(after.title)}</button>` : ''}</div>`;
 }
 
 /** Progres: bar total + tiga fase, semuanya dalam satu panel. */
@@ -255,20 +246,20 @@ function progressHTML() {
     if (!list.length) return '';
     const d = doneCount(list, state.checks);
     const w = Math.round((d / list.length) * 100);
-    return `<li class="prog"><div class="prog-top"><span class="prog-name">${esc(name)}</span><span class="prog-n">${d}/${list.length}</span></div>
-      <div class="bar" aria-hidden="true"><span style="width:${w}%"></span></div></li>`;
+    return `<li class="prog"><span class="prog-name">${esc(name)}</span>
+      <span class="bar" aria-hidden="true"><span style="width:${w}%"></span></span><span class="prog-n">${d}/${list.length}</span></li>`;
   }).join('');
   return `<section class="panel pad" aria-label="Progres belajar">
-    <h2 class="h-ico panel-h">${ico('chart')}<span>Progres belajar</span><span class="h-r">${pct}%</span></h2>
+    <h2 class="panel-h"><span>Progres belajar</span><span class="h-r">${pct}%</span></h2>
     <div class="bar big" aria-hidden="true"><span style="width:${pct}%"></span></div>
     <ul class="prog-list">${rows}</ul></section>`;
 }
 
 function berandaHTML(cur) {
   const warn = storageOk ? '' : '<p class="warn" role="status">Penyimpanan browser tidak tersedia. Progres hilang saat tab ditutup.</p>';
-  return `${warn}<div class="dash"><div class="dash-main">
-    <section class="card" aria-labelledby="next-h">${nextHTML(cur)}</section></div>
-    <div class="dash-side">${statsHTML()}${progressHTML()}${CAT_HTML}</div></div>
+  return `${warn}<div class="dash">${statsHTML()}
+    <section class="panel card" aria-labelledby="next-h">${nextHTML(cur)}</section>
+    <div class="dash-side">${progressHTML()}${CAT_HTML}</div></div>
     <figure class="quote"><blockquote><p>“Sayang, kamu pasti bisa. <span lang="ko" class="ko">파이팅!</span>”</p></blockquote><figcaption>— Bing</figcaption></figure>`;
 }
 
@@ -287,10 +278,11 @@ function sessionRow(s, cur) {
   const done = isDone(s, state.checks);
   const isNext = !done && cur && s.id === cur.id;
   const st = done ? '<span class="s-state">Selesai</span>' : p.done ? `<span class="s-state part">${p.done}/${p.total}</span>` : '';
+  const flag = !done && diffDays(today, s.date) < 0 ? ' · <b class="late">Terlewat</b>' : isNext ? ' · <b class="next">Berikutnya</b>' : '';
   const dot = done ? `<span class="sdot ok" aria-hidden="true">${svg('tick')}</span>` : `<span class="sdot${p.done ? ' part' : ''}" aria-hidden="true"></span>`;
   return `<li><button type="button" class="srow${done ? ' done' : ''}" data-act="open-session" data-id="${esc(s.id)}" data-fk="srow:${esc(s.id)}">
-    ${dot}<span class="s-main"><span class="s-date">${formatDay(s.date)} · ${phaseLabel(s)}</span><span class="s-name">${esc(s.title)}</span></span>
-    ${isNext ? '<span class="badge">Berikutnya</span>' : ''}${st}</button></li>`;
+    ${dot}<span class="s-main"><span class="s-date">${formatDay(s.date)} · ${phaseLabel(s)}${flag}</span><span class="s-name">${esc(s.title)}</span></span>
+    ${st}</button></li>`;
 }
 
 /** Grup jadwal yang sedang dipilih (default: grup yang sedang berjalan hari ini). */
@@ -323,23 +315,17 @@ function jadwalHTML() {
   const last = sched.groups.length - 1;
   const d = doneCount(g.sessions, state.checks);
   const pct = g.sessions.length ? Math.round((d / g.sessions.length) * 100) : 0;
-  const dots = sched.groups.map((x) => {
-    const full = doneCount(x.sessions, state.checks) === x.sessions.length;
-    return `<span class="dot${x.key === g.key ? ' on' : ''}${full ? ' full' : ''}${x.key === def ? ' now' : ''}"></span>`;
-  }).join('');
   const isNow = g.key === def;
   return `<section class="panel flush" aria-label="Jadwal belajar" data-swipe>
     <div class="wk">
       <button type="button" class="wk-arrow" data-act="group-prev" data-fk="wk-prev" aria-label="Sebelumnya"${i === 0 ? ' disabled' : ''}>${svg('chevl')}</button>
       <button type="button" class="wk-title" data-act="open-weeks" data-fk="wk-title" aria-label="Pilih minggu, sekarang ${esc(g.title)}">
-        <span class="wk-name">${esc(g.title)}${svg('chevd')}</span><span class="wk-range">${esc(g.range || '')}</span></button>
+        <span class="wk-name">${esc(g.title)}${svg('chevd')}</span><span class="wk-range">${esc([g.range, isNow ? 'minggu ini' : ''].filter(Boolean).join(' · '))}</span></button>
       <button type="button" class="wk-arrow" data-act="group-next" data-fk="wk-next" aria-label="Berikutnya"${i === last ? ' disabled' : ''}>${svg('chevr')}</button>
     </div>
-    <div class="dots" aria-hidden="true">${dots}</div>
     <div class="wk-sum">
-      <div class="wk-sum-top"><span class="wk-count">${d}/${g.sessions.length} selesai</span>
-        ${isNow ? '<span class="badge">Minggu ini</span>' : `<button type="button" class="wk-now" data-act="group-today" data-fk="wk-now">Ke minggu ini</button>`}</div>
-      <div class="bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+      <div class="wk-sum-top"><span class="bar" aria-hidden="true"><span style="width:${pct}%"></span></span><span class="wk-count">${d}/${g.sessions.length} selesai</span></div>
+      ${isNow ? '' : '<button type="button" class="btn-sec wide" data-act="group-today" data-fk="wk-now">Ke minggu ini</button>'}
       ${g.key === 'B' ? `<p class="hint">${esc(PHASE_B_NOTE)}</p>` : ''}
     </div>
     <ul class="srows">${g.sessions.map((s) => sessionRow(s, cur)).join('')}</ul>
@@ -348,10 +334,12 @@ function jadwalHTML() {
 
 // ---- Timeline ----
 function timelineViewHTML() {
+  // Bila tidak ada tahap yang sedang berjalan, tandai tahap terdekat beserta sisa harinya.
+  const soon = TIMELINE.some((m) => milestoneStatus(m, today) === 'current') ? null : TIMELINE.find((m) => milestoneStatus(m, today) === 'upcoming');
   const items = TIMELINE.map((m) => {
     const st = milestoneStatus(m, today);
-    const note = st === 'current' ? '<span class="badge">Sekarang</span>' : st === 'past' ? '<span class="sr-only">Sudah lewat</span>' : '';
-    return `<li class="tl ${st}"${st === 'current' ? ' aria-current="date"' : ''}><span class="tl-t">${esc(m.title)}${m.verify ? ' <span aria-hidden="true">*</span><span class="sr-only"> (perlu verifikasi)</span>' : ''}</span>
+    const note = st === 'current' ? '<span class="badge">Sekarang</span>' : m === soon ? `<span class="badge">${diffDays(today, m.start)} hari lagi</span>` : st === 'past' ? '<span class="sr-only">Sudah lewat</span>' : '';
+    return `<li class="tl ${st}${m === soon ? ' soon' : ''}"${st === 'current' ? ' aria-current="date"' : ''}><span class="tl-t">${esc(m.title)}${m.verify ? ' <span aria-hidden="true">*</span><span class="sr-only"> (perlu verifikasi)</span>' : ''}</span>
       <span class="tl-d">${formatRange(m.start, m.end, { year: true })}</span>${note}</li>`;
   }).join('');
   const hasVerify = TIMELINE.some((m) => m.verify);
@@ -413,9 +401,9 @@ function sheetHTML() {
   const s = sched.all.find((x) => x.id === ui.sheet.id);
   if (!s) return '';
   const done = isDone(s, state.checks);
-  return `<div class="sheet-in"><div class="sheet-head"><div class="s-main"><p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p><h2 id="sheet-h">${esc(s.title)}</h2></div>${closeBtn}</div>
+  return `<div class="sheet-in"><div class="sheet-head"><div class="s-main"><h2 id="sheet-h">${esc(s.title)}</h2><p class="meta">${formatDay(s.date)} · ${phaseLabel(s)}</p></div>${closeBtn}</div>
     ${checklistHTML(s)}${scoreHTML(s)}
-    <button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-session" data-id="${esc(s.id)}" data-fk="sheet-toggle">${done ? 'Selesai. Ketuk untuk batal' : 'Tandai sesi selesai'}</button></div>`;
+    <button type="button" class="btn-main${done ? ' is-done' : ''}" data-act="toggle-session" data-id="${esc(s.id)}" data-fk="sheet-toggle">${done ? DONE_UNDO : 'Tandai sesi selesai'}</button></div>`;
 }
 
 let openerFk = null; // elemen pembuka pop-up; bisa sudah dirender ulang saat pop-up ditutup
@@ -456,14 +444,13 @@ function render() {
   const cur = currentSession();
   const view = VIEWS.find((v) => v.id === ui.view) || VIEWS[0];
   $('#nav').innerHTML = navHTML();
-  $('#page-title').textContent = view.title;
+  $('#page-title').textContent = view.id === 'beranda' ? formatDay(today) : view.title;
   document.title = `${view.title} · CPNS Tracker 2026`;
   $('#view').innerHTML = view.id === 'jadwal' ? jadwalHTML()
     : view.id === 'timeline' ? timelineViewHTML()
     : view.id === 'atur' ? aturHTML()
     : view.id === 'catatan' ? (notes ? notes.pageHTML() : '<section class="panel pad"><p class="meta">Memuat catatan…</p></section>')
     : berandaHTML(cur);
-  $('#cta').innerHTML = view.id === 'beranda' ? ctaHTML(cur) : '';
   const sheet = $('#sheet');
   // Editor catatan tidak dirender ulang: ketikan dan kursor tidak boleh hilang.
   if (ui.sheet && ui.sheet.type !== 'note' && sheet.open) sheet.innerHTML = sheetHTML();
