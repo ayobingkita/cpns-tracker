@@ -34,6 +34,12 @@ export function clearConfig(storage = ls()) {
   try { storage.removeItem(KEY); } catch { /* abaikan */ }
 }
 
+/** Kode dari hash tautan undangan (#sync=KODE), atau null. */
+export function inviteCode(hash) {
+  const m = /^#sync=(.+)$/.exec(hash);
+  return m && CODE_RE.test(m[1]) ? m[1] : null;
+}
+
 /** Kode acak 32 karakter (160 bit). */
 export function newCode(cryptoImpl = globalThis.crypto) {
   const bytes = cryptoImpl.getRandomValues(new Uint8Array(24));

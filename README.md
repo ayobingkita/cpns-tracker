@@ -1,12 +1,14 @@
 # CPNS Tracker 2026
 
-Tracker dan checklist belajar SKD dan SKB CPNS 2026. Satu halaman, satu pengguna, tanpa login, bisa dipakai offline dan dipasang di layar utama HP. HTML + CSS + JavaScript murni (ES modules), tanpa build step, tanpa font eksternal.
+Tracker dan checklist belajar SKD dan SKB CPNS 2026. Tanpa login, bisa dipakai offline dan dipasang di layar utama HP. HTML + CSS + JavaScript murni (ES modules), tanpa build step, font disimpan lokal.
+
+![Alur data: jadwal dihitung dari kurikulum, progres disimpan di browser, dan sinkron ke Supabase bila ada kode](docs/arsitektur.svg)
 
 ## Menjalankan lokal
 
 ```powershell
 node tools/serve.mjs        # http://localhost:4173/
-node --test                 # semua tes
+npm test                    # semua tes
 node tests/print-schedule.mjs [1,3,6] [2027-02-10]   # cetak tanggal + hari semua sesi
 ```
 
@@ -20,26 +22,22 @@ Butuh Node 22+ (tanpa dependensi npm). Jalankan tes di zona waktu lain dengan `T
 | Daftar sesi dan isi checklist | `data/curriculum.js` |
 | Timeline 15 milestone | `data/timeline.js` |
 
-Tanggal sesi tidak disimpan, selalu dihitung dari `START_DATE` + hari belajar. Hari belajar dan "Tanggal SKD-ku" juga bisa diubah langsung di aplikasi (Pengaturan). Id sesi dan id item (`A02.1`, dst.) adalah kunci progres: ubah teksnya sesukamu, tetapi jangan ganti id setelah dipakai.
+Tanggal sesi tidak disimpan, selalu dihitung dari `START_DATE` + hari belajar. Hari belajar juga bisa diubah langsung di aplikasi (Pengaturan). Id sesi dan id item (`A02.1`, dst.) adalah kunci progres: ubah teksnya sesukamu, tetapi jangan ganti id setelah dipakai.
 
 Setiap kali berkas aplikasi berubah, naikkan `CACHE` di `sw.js` (mis. `cpns-v2`) supaya service worker mengambil versi baru.
 
-## Data dan cadangan
+## Data dan sinkron
 
-Progres disimpan di `localStorage` kunci `cpns-tracker:v1`, hanya di perangkat dan browser yang dipakai. **Tidak ada sinkron otomatis antar perangkat.** Untuk pindah perangkat: Pengaturan, Ekspor JSON di perangkat lama, lalu Impor JSON di perangkat baru. Menghapus data situs di browser menghapus progres, jadi ekspor cadangan sesekali.
+Progres selalu disimpan di `localStorage` kunci `cpns-tracker:v1` di browser yang dipakai. Tanpa sinkron, menghapus data situs berarti menghapus progres.
 
-### Sinkron otomatis (opsional, Supabase)
+**Memakai di HP dan laptop.** Buka Pengaturan, tekan **Aktifkan sinkron**, lalu buka tautan yang muncul di perangkat lain, cukup sekali. Untuk teman, tekan **Buat tautan untuk orang lain**. Setiap tautan punya kode sendiri, jadi progresnya terpisah.
 
-Tanpa konfigurasi, aplikasi tetap lokal. Untuk mengaktifkan:
+- Tautan berisi kode rahasia. Siapa pun yang memilikinya bisa melihat dan mengubah progres itu.
+- Sinkron berjalan saat aplikasi dibuka, 1,2 detik setelah perubahan, saat kembali ke tab, dan saat online lagi.
+- Seluruh progres dikirim sebagai satu dokumen dan versi dengan `updatedAt` terbaru menang. Perubahan di dua perangkat yang belum sempat sinkron tidak digabung.
+- Reset saat sinkron aktif ikut mengosongkan perangkat lain dengan kode yang sama.
 
-1. Buat proyek gratis di [supabase.com](https://supabase.com).
-2. Buka SQL Editor, tempel isi `supabase/schema.sql`, lalu Run. Tabel dikunci (RLS aktif tanpa policy); akses hanya lewat fungsi `get_progress` dan `put_progress` yang meminta kode sinkron.
-3. Ambil **Project URL** dan **anon/publishable key** di Project Settings, API. Kunci ini memang boleh ada di sisi klien; **jangan** pakai `service_role`.
-4. Di aplikasi: Pengaturan, Sinkron antar perangkat. Isi URL dan kunci, tekan **Kode baru**, lalu **Aktifkan**. Di perangkat lain isi URL, kunci, dan **kode yang sama**.
-
-Cara kerja: dokumen progres utuh, last-write-wins berdasarkan `updatedAt`. Saat dibuka, kembali ke tab, atau online lagi, aplikasi menarik dari server jika lebih baru; setiap perubahan dikirim otomatis (jeda 1,5 detik). Offline tetap jalan dan disinkronkan nanti. Dua perangkat yang diedit bersamaan tanpa sinkron di antaranya: yang terakhir disimpan menang.
-
-Catatan: siapa pun yang tahu kode sinkron bisa membaca dan menulis progres Anda, jadi perlakukan seperti kata sandi. Konfigurasi sinkron disimpan di perangkat dan tidak ikut Ekspor JSON. Reset saat sinkron aktif juga menghapus data di server. Uji lokal tanpa Supabase: `node tools/mock-supabase.mjs`, lalu isi URL `http://localhost:54321`.
+**Memakai proyek Supabase sendiri.** Jalankan `supabase/schema.sql` di SQL Editor, lalu isi URL dan kunci publishable di `SYNC` pada `js/config.js`. Jangan pernah memakai kunci `service_role` atau `secret`. Untuk uji lokal, jalankan `node tools/mock-supabase.mjs` dan arahkan URL ke `http://localhost:54321`.
 
 ## Deploy (GitHub Pages)
 

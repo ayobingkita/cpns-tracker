@@ -160,6 +160,13 @@ export function currentGroupKey(groups, today) {
 }
 
 // ---- Skor try out ----
+/** Pesan singkat jika isian skor di luar batas subtes; '' jika kosong atau sah. */
+export function scoreError(key, raw) {
+  if (raw === '') return '';
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 && n <= MAX[key] ? '' : `Isi 0–${MAX[key]}`;
+}
+
 export function scoreResult(score) {
   const s = score || {};
   const val = (k) => (Number.isFinite(s[k]) ? s[k] : null);

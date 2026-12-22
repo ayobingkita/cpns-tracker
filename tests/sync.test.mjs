@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validConfig, loadConfig, saveConfig, newCode, pull, push, decide } from '../js/sync.js';
+import { validConfig, loadConfig, saveConfig, newCode, pull, push, decide, inviteCode } from '../js/sync.js';
 
 const CODE = 'a'.repeat(32);
 const cfg = { url: 'https://abc.supabase.co', key: 'sb_publishable_' + 'x'.repeat(20), code: CODE };
@@ -75,4 +75,11 @@ test('decide', () => {
 
 test('error HTTP dilempar', async () => {
   await assert.rejects(() => pull(cfg, async () => ({ ok: false, status: 401 })), /HTTP 401/);
+});
+
+test('kode undangan dibaca dari hash, selain itu null', () => {
+  assert.equal(inviteCode(`#sync=${CODE}`), CODE);
+  assert.equal(inviteCode('#sync=pendek'), null);
+  assert.equal(inviteCode('#beranda'), null);
+  assert.equal(inviteCode(''), null);
 });

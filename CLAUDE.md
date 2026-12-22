@@ -11,6 +11,7 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Skill Impeccable (pbakaus/impeccable v4.13.16, Apache 2.0) terpasang lokal di `.claude/skills/impeccable/` (di-gitignore): hanya teks instruksi, TANPA `scripts/`, agent, dan hook (hook-nya mengeksekusi kode unduhan otomatis; jangan dipasang tanpa persetujuan). Brief proyek ini menang atas arahan "bold" skill tersebut. Hasil audit: 18/20; semua temuan sudah diperbaiki (kontras placeholder, `scroll-padding-bottom` untuk bilah sticky, teks SR untuk `*`, tanpa glif ikon; ikon SVG inline fungsional hanya pada penanda bagian penting (menu, ringkasan, judul panel), diizinkan pengguna 21 Des 2026: ungu = belajar, magenta = ujian/tenggat, selalu aria-hidden dan berdampingan dengan label teks). Lintasan layout (21 Des 2026): ritme spasi lewat `--gap-group` (12px, antar akordeon) dan `--gap-block` (24px, kartu utama ke daftar); teks timeline sejajar dengan judul sesi.
 
 - Skill unslop (heydamir/unslop, CC BY 4.0, commit 7b01aa9) terpasang lokal di `.claude/skills/unslop/` (di-gitignore): hanya SKILL.md + references teks, TANPA `scripts/`, agent, atau gambar. Polish 22 Des 2026 (mode ringan, brief proyek menang): gradient kartu sesi diratakan, label huruf kapital berjarak dan bobot 700 dihapus, bayangan berwarna jadi netral, pantulan pegas centang diganti ease-out, satu kurva `--ease`. Palet ungu/magenta, kucing, kutipan, dan logo polos tetap (keputusan pemilik).
+- Skill tambahan (22 Des 2026) di `.claude/skills/` (di-gitignore), semuanya hanya teks tanpa hook/skrip: `ui-ux-pro-max` (nextlevelbuilder, 1752d28), `design-taste-frontend` + `taste-copywriting` (Leonxlnx/taste-skill, bada7b7; hook Stop dibuang), `systematic-debugging` + `test-driven-development` + `verification-before-completion` (obra/superpowers, 522986d; `using-superpowers`, brainstorming, dan alur subagen sengaja tidak dipasang), `archify` (tt-a1i, 2c86e1c; diagram ditulis tangan di `docs/arsitektur.svg`). Brief proyek ini menang atas semuanya.
 
 ## Arsitektur
 - `js/schedule.js`: fungsi murni (tanpa DOM/localStorage); semua tanggal sesi dihitung dari `START_DATE` + hari belajar. Dites di `tests/`.
@@ -20,6 +21,8 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
 - Progres disimpan per id item (`A02.1`, `T.<idTopik>`), bukan indeks. Id sesi/item tidak boleh diganti setelah dipakai.
 
 ## Keputusan perilaku
+- Aksesibilitas: pindah halaman memindahkan fokus ke `#page-title` dan mengganti `document.title`; tautan "Lewati ke isi" tidak boleh mengubah hash; menutup pop-up mengembalikan fokus ke pembukanya (`openerFk`). Skor di luar batas tidak disimpan dan menampilkan "Isi 0–maks". Tautan `#sync=` juga diproses saat `hashchange`.
+- `tests/assets.test.mjs` menjaga agar semua modul app ada di precache `sw.js`.
 - Sesi berikutnya = sesi tampak paling awal yang belum selesai; tidak ada geser otomatis. Kartu tetap menampilkan sesi yang baru ditandai (tombol jadi "batal") sampai "Lanjut" atau muat ulang.
 - Hari belajar wajib tepat 3; memilih hari ke-4 menggantikan yang paling lama dipilih. Jadwal baru berubah saat jumlah tepat 3.
 - Buffer SKD (1–21 Feb) sesi bertanggal >= "Tanggal SKD-ku" disembunyikan. Fase B: 9 slot hari belajar 8–28 Mar + B10 tetap 29 Mar. Slot materi teknis (B02–B07) dibagi dari topik buatan pengguna.

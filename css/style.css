@@ -470,7 +470,7 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 /* ---- Sinkron ---- */
 .sec > .linkrow, .sec > .btn-sec + .btn-sec, .sec > .linkrow + .btn-sec, .sec > .hint + .linkrow { margin-top: var(--s3); }
 .sec > .btn-sec + .btn-sec { margin-top: var(--s2); }
-.sec .lbl { display: block; font-weight: 600; }
+.sec .lbl { display: block; font-family: var(--font-body); font-size: 1rem; font-weight: 600; line-height: 1.5; letter-spacing: 0; }
 .linkrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: stretch; }
 .linkchip { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 0.875rem; overflow: hidden; white-space: nowrap; }
 .linkchip b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -512,3 +512,12 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .quote p { margin: 0; text-wrap: balance; }
 .quote .ko { color: var(--mag); font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; font-weight: 600; white-space: nowrap; }
 .quote figcaption { margin-top: var(--s3); color: var(--muted); font-weight: 600; }
+
+/* ---- Aksesibilitas ---- */
+.skip { position: fixed; top: var(--s2); left: var(--s2); z-index: 30; padding: var(--s3) var(--s4); border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-text); font-weight: 600; transform: translateY(-200%); }
+.skip:focus { transform: none; }
+#page-title:focus { outline: none; }
+.topics h2 { font-size: 1.0625rem; }
+.num input[aria-invalid="true"] { border-color: var(--bad); }
+.num small.bad { color: var(--bad); }
+button, a, label { touch-action: manipulation; }

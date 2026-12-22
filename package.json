@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Tracker + checklist belajar CPNS 2026 (HTML/CSS/JS murni, tanpa build)",
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.mjs\"",
     "serve": "node tools/serve.mjs",
     "jadwal": "node tests/print-schedule.mjs"
   }
