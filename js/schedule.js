@@ -136,6 +136,13 @@ export function nextSession(sessions, checks, excludeId = null) {
   return sessions.find((s) => s.id !== excludeId && !isDone(s, checks)) || null;
 }
 
+/** Batalkan "sesi selesai" tanpa membuang centang yang sudah ada sebelumnya (kept = id item). */
+export function restoreSession(checks, session, kept) {
+  const next = setSessionDone(checks, session, false);
+  for (const id of kept) next[id] = true;
+  return next;
+}
+
 /** Centang/batalkan semua item sesi. Mengembalikan objek checks baru. */
 export function setSessionDone(checks, session, done) {
   const next = { ...checks };

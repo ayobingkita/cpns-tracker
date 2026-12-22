@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, diffDays, weekday, todayWIB, formatRange, parseYMD } from '../js/dates.js';
-import {
-  buildSchedule, nextSession, setSessionDone, setItem, isDone, progress, currentGroupKey,
-  distributeTopics, scoreResult, latestTryout, countdown, milestoneStatus,
-} from '../js/schedule.js';
+import { buildSchedule, nextSession, setSessionDone, setItem, isDone, progress, currentGroupKey, distributeTopics, scoreResult, latestTryout, countdown, milestoneStatus, restoreSession } from '../js/schedule.js';
 import { TIMELINE } from '../data/timeline.js';
 
 const phase = (sch, p) => sch.all.filter((s) => s.phase === p);
@@ -163,4 +160,10 @@ test('hitung mundur dan status milestone', () => {
   assert.equal(milestoneStatus(m(7), '2026-12-20'), 'upcoming');
   assert.equal(milestoneStatus(m(2), '2026-12-21'), 'current'); // hari terakhir inklusif
   assert.equal(milestoneStatus(m(2), '2026-12-22'), 'past');
+});
+
+test('batal selesai mengembalikan centang yang sudah ada sebelumnya', () => {
+  const session = { items: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+  const done = setSessionDone({ x: true, a: true }, session, true);
+  assert.deepEqual(restoreSession(done, session, ['a']), { x: true, a: true });
 });

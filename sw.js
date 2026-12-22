@@ -1,5 +1,5 @@
 // Service worker cache-first. Naikkan CACHE setiap kali aset berubah agar pengguna mendapat versi baru.
-const CACHE = 'cpns-v30';
+const CACHE = 'cpns-v31';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
   'fonts/CalSans.woff2', 'fonts/DMSans.woff2',

@@ -19,6 +19,10 @@ Tracker + checklist belajar CPNS 2026 untuk satu pengguna (UI berbahasa Indonesi
   - Sesi belum selesai yang tanggalnya lewat ditandai "Terlewat"; timeline tanpa tahap berjalan menandai tahap terdekat dengan sisa hari.
   - Jadwal tanpa titik posisi minggu. Keterangan di "Keputusan perilaku" tentang tombol menempel dan titik posisi sudah tidak berlaku.
 
+- Skrip skill (22 Des 2026, diminta pemilik): `scripts/` impeccable (tag skill-v4.13.16) dan `scripts/` + `data/` ui-ux-pro-max (1752d28) terpasang, tanpa hook. Menggantikan catatan "tanpa scripts" di atas. Engine biner impeccable v0.1.51 di `~/.impeccable` dan Python 3.13 (winget, per pengguna) dipasang atas persetujuan pemilik; hook tetap tidak dipasang.
+
+- Audit impeccable + ui-ux-pro-max (22 Des 2026): "Batalkan tanda selesai" mengembalikan centang sebelumnya (`restoreSession`); tanpa catatan itu meminta konfirmasi. Peringatan reset menyebut semua perangkat bila sinkron aktif. Saran sistem desain ui-ux-pro-max (amber, claymorphism) ditolak karena tidak cocok.
+
 ## Arsitektur
 - `js/schedule.js`: fungsi murni (tanpa DOM/localStorage); semua tanggal sesi dihitung dari `START_DATE` + hari belajar. Dites di `tests/`.
 - `js/dates.js`: tanggal sebagai string `YYYY-MM-DD`, aritmetika UTC-siang; "hari ini" lewat `todayWIB()` (Intl, Asia/Jakarta). Jangan pakai `toISOString()` untuk "hari ini".

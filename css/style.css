@@ -35,6 +35,9 @@
   --accent: #6d28d9;        /* ungu: belajar, tombol utama */
   --accent-text: #ffffff;
   --accent-soft: #ede6ff;
+  --accent-hover: #5b21b6;
+  --deep: #4c1d95;          /* kepala kartu sesi */
+  --on-deep: #ddd0ff;
   --mag: #be1a8a;           /* magenta: ujian, tenggat, "sekarang" */
   --mag-soft: #fde8f5;
   --ok: #047857;
@@ -100,6 +103,9 @@ html:not(.ready) main { visibility: hidden; }
 
 .head { margin-bottom: var(--s4); }
 .brand { font-family: var(--font-head); letter-spacing: 0.02em; }
+::selection { background: var(--accent); color: var(--accent-text); }
+input, textarea { caret-color: var(--accent); }
+p { text-wrap: pretty; }
 .brand small { margin-left: var(--s1); font-family: var(--font-body); font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 .brand-d { display: none; }
 
@@ -139,7 +145,7 @@ html:not(.ready) main { visibility: hidden; }
   .nav-a[aria-current="page"] { background: var(--accent-soft); }
   .nav-a[aria-current="page"]::before { display: none; }
   .nav-a:hover { background: var(--accent-soft); }
-  .brand-d { display: block; margin: 0 0 var(--s5) var(--s3); font-size: 1.375rem; color: var(--accent); }
+  .brand-d { display: block; margin: 0 0 var(--s5) var(--s3); font-size: 1.375rem; }
   .page { padding-top: var(--s6); padding-bottom: var(--s5); }
   html { scroll-padding-bottom: 0; }
 }
@@ -191,8 +197,8 @@ html:not(.ready) main { visibility: hidden; }
 
 /* Kartu sesi: kepala berwarna pekat, isi putih; satu lapis, satu tepi kiri */
 .card { overflow: hidden; }
-.card-head { padding: var(--pad); background: #4c1d95; color: #fff; }
-.card-head .meta { margin: 0; color: #ddd0ff; font-size: 0.875rem; }
+.card-head { padding: var(--pad); background: var(--deep); color: #fff; }
+.card-head .meta { margin: 0; color: var(--on-deep); font-size: 0.875rem; }
 .card-head .meta strong { color: #fff; font-weight: 600; }
 .s-title { margin-top: var(--s1); font-size: 1.5rem; line-height: 1.25; text-wrap: balance; }
 .card-body { padding: 0 var(--pad) var(--pad); }
@@ -245,7 +251,7 @@ html:not(.ready) main { visibility: hidden; }
 .btn-sec.danger { color: var(--bad); border-color: var(--bad); }
 .btn-sec.wide { width: 100%; margin-top: var(--s2); }
 .btn-sec.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-.btn-sec.primary:hover { background: #5b21b6; }
+.btn-sec.primary:hover { background: var(--accent-hover); }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Input ---- */
@@ -383,6 +389,8 @@ input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; marg
 .hint.bad { color: var(--bad); }
 
 .chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s1); }
+/* Layar sangat sempit: 4 kolom agar tiap hari tetap selebar jari */
+@media (max-width: 359px) { .chips { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .chip { position: relative; display: block; cursor: pointer; }
 .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .chip span { font-size: 0.875rem; display: grid; place-items: center; min-height: 48px; border: 1px solid var(--field); border-radius: var(--radius-sm); font-weight: 600; }

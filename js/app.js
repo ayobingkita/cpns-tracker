@@ -7,7 +7,7 @@ import { loadConfig, saveConfig, clearConfig, newCode, pull, push, decide, invit
 import { todayWIB, formatDay, formatRange, weekdayShort, diffDays } from './dates.js';
 import {
   buildSchedule, nextSession, isDone, progress, doneCount, setSessionDone, setItem, phaseLabel,
-  currentGroupKey, scoreResult, scoreError, latestTryout, countdown, milestoneStatus,
+  currentGroupKey, restoreSession, scoreResult, scoreError, latestTryout, countdown, milestoneStatus,
 } from './schedule.js';
 import { load, save, clear, defaultState, exportJSON, parseImport, validStudyDays, normalize } from './store.js';
 import { TIMELINE } from '../data/timeline.js';
@@ -176,6 +176,7 @@ function openNoteFromItem(itemId) {
 
 function scoreLine(sc) {
   const r = scoreResult(sc);
+  if (!['twk', 'tiu', 'tkp'].some((k) => Number.isFinite(sc[k]))) return { text: 'Total muncul setelah skor diisi', state: '' };
   const total = `Total ${r.total}/${MAX.total}`;
   if (!r.complete) return { text: total, state: '' };
   return { text: `${total} · ${r.allPass ? 'Lulus passing grade' : 'Belum lulus passing grade'}`, state: r.allPass ? 'ok' : 'bad' };
@@ -317,6 +318,7 @@ function jadwalHTML() {
   const pct = g.sessions.length ? Math.round((d / g.sessions.length) * 100) : 0;
   const isNow = g.key === def;
   return `<section class="panel flush" aria-label="Jadwal belajar" data-swipe>
+    <h2 class="sr-only">${esc(g.title)}</h2>
     <div class="wk">
       <button type="button" class="wk-arrow" data-act="group-prev" data-fk="wk-prev" aria-label="Sebelumnya"${i === 0 ? ' disabled' : ''}>${svg('chevl')}</button>
       <button type="button" class="wk-title" data-act="open-weeks" data-fk="wk-title" aria-label="Pilih minggu, sekarang ${esc(g.title)}">
@@ -502,9 +504,25 @@ function commitChecks(next, session) {
   }
 }
 
+// Centang yang sudah ada sebelum "Tandai sesi selesai", agar pembatalan mengembalikannya.
+const keptChecks = new Map();
+
+function toggleSession(s) {
+  if (!isDone(s, state.checks)) {
+    keptChecks.set(s.id, s.items.filter((it) => state.checks[it.id]).map((it) => it.id));
+    commitChecks(setSessionDone(state.checks, s, true), s);
+    return;
+  }
+  const kept = keptChecks.get(s.id);
+  // Tanpa catatan sebelumnya (dicentang satu per satu atau setelah muat ulang), tanya dulu.
+  if (!kept && !confirm(`Hapus semua centang di "${s.title}"?`)) return;
+  keptChecks.delete(s.id);
+  commitChecks(restoreSession(state.checks, s, kept || []), s);
+}
+
 function toggleCurrent() {
   const s = currentSession();
-  if (s) commitChecks(setSessionDone(state.checks, s, !isDone(s, state.checks)), s);
+  if (s) toggleSession(s);
 }
 
 function setScore(sessionId, key, raw) {
@@ -541,6 +559,7 @@ function addTopic() {
   persist();
   rebuild();
   render();
+  announce(`Topik "${title}" ditambahkan.`);
   $('#topic-new').focus({ preventScroll: true });
 }
 
@@ -592,7 +611,8 @@ async function importBackup(file) {
 }
 
 function resetAll() {
-  if (!confirm('Hapus semua progres, skor, dan topik di browser ini? Catatan tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan.')) return;
+  const where = sy.code ? 'di SEMUA perangkat yang tersinkron' : 'di browser ini';
+  if (!confirm(`Hapus semua progres, skor, dan topik ${where}? Catatan tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan.`)) return;
   state = defaultState();
   if (sy.code) persist(); // beri cap waktu baru agar reset ikut tersinkron
   else { clear(); storageOk = true; }
@@ -651,7 +671,7 @@ document.addEventListener('click', (e) => {
     case 'note-open': openNoteFromItem(b.dataset.id); break;
     case 'toggle-session': {
       const ses = sched.all.find((x) => x.id === b.dataset.id);
-      if (ses) commitChecks(setSessionDone(state.checks, ses, !isDone(ses, state.checks)), ses);
+      if (ses) toggleSession(ses);
       break;
     }
     default:
